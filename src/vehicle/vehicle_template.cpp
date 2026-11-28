@@ -437,6 +437,18 @@ VehicleHandle build_vehicle(kernel::System& sys,
     vh.tmpl = tmpl;
     sys.model.gravity = iso_gravity();
 
+    // Shims change link lengths through the assembly (task 8.4): not yet.
+    for (const AxleConfig* ax : {&tmpl.front_axle, &tmpl.rear_axle}) {
+        for (const std::array<ShimStack, 2>* stacks : {&ax->shims.camber, &ax->shims.toe, &ax->shims.pushrod}) {
+            for (const ShimStack& s : *stacks) {
+                MBD_THROW_IF(s.change() != 0.0,
+                             "MBD-V010: build_vehicle: a shim stack whose setup thickness differs from its design "
+                             "thickness changes a link's length, which the setup procedure of task 8.4 will apply; "
+                             "it is not written yet");
+            }
+        }
+    }
+
     // --- Chassis (body 1), with the masses it carries (task 7.11) ---
     vh.chassis_body = sys.model.add_body(
         0, std::make_shared<kernel::FreeJointModel>(),

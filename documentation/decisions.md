@@ -85,6 +85,7 @@ and the journal entry of the work refers to them by number
 | D72 | Mass properties: the chassis's own centre of mass and inertia tensor, lumped masses added to its body, and a roll-up of the built car; unsprung mass by virtual work, sprung mass by the lever rule along the road | 27 Nov 2026 | In force, task 7.11 |
 | D73 | Subsystem tests: a table of every Phase 7 subsystem's analytic check, and the gaps it showed closed (camber gain from the front-view instant centre, a five-link as a double wishbone, the brakes holding against the powertrain) | 27 Nov 2026 | In force, task 7.12 |
 | D74 | The vehicle data model: every point in the vehicle frame (ISO 8855, origin on the ground below the front axle), left tables mirrored unless a right one is given; VehicleTemplate reshaped in place; parameter sets as named overlays by path | 28 Nov 2026 | In force, task 8.1 |
+| D75 | Parameters by path: one list of the template's fields with kinds and units; values left out read as the ones used; parameter sets applied in order; shims as design and setup stacks, refused by the builder until task 8.4 | 28 Nov 2026 | In force, task 8.1 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -3744,3 +3745,50 @@ and the journal entry of the work refers to them by number
   - Part 2 of the task: parameters by path (parameter sets, shims).
 - **Record.** Journal: Phase 8, the vehicle data model;
   `docs/suspensions.md`, `docs/conventions.md`.
+
+## D75. Parameters by path: one list of the template's fields with kinds and units; values left out read as the ones used; parameter sets applied in order; shims as design and setup stacks, refused by the builder until task 8.4
+
+- **Context.** Task 8.1's part 2: parameter sets (by D74, named overlays of
+  values addressed by path) and adjustments ("shims as design and setup
+  stack thicknesses (camber, toe, pushrod) that change link lengths", D51).
+  Paths serve more than the sets: task 8.2's file format, 8.6's test that
+  moves every parameter, 8.7's optimisers.
+- **Decision.**
+  - **One list of fields** (`src/vehicle/parameters.cpp`): every field of a
+    `VehicleTemplate` by path, with its kind (number, point, flag, choice,
+    text), its unit and a choice's names; each bound to a template for
+    reading and writing. `parameters`, `parameter_values`, `get_parameter`,
+    `set_parameter` read it; a point's components are paths of their own.
+  - **A value left out reads as the one used** (an aerodynamic point or the
+    rack's centre as the chassis's centre of mass, a right table as the
+    left's mirror image, the chassis's tensor as its box's); writing it gives
+    it, starting from that value.
+  - **Parameter sets** are named lists of path and value, applied in order
+    by `with_parameter_sets`.
+  - **Refusals name what they refuse** (MBD-V009): an unknown path with the
+    nearest one (by edit distance), a value of another kind, a choice not
+    among its names; a set's refusal names the set.
+  - **Shims** (`AxleConfig::shims`): camber, toe and pushrod stacks on each
+    side, each with a design and a setup thickness. Applying a difference
+    needs task 8.4's assembly; until then `build_vehicle` refuses it
+    (MBD-V010) rather than ignore it.
+- **Alternatives.**
+  - Reflection by a macro or by code generation: no list to keep by hand,
+    but units and choices would still have to be written somewhere; a
+    hand-written list holds them together, and the test below finds a
+    field missing from it only indirectly (8.6's test will find any field
+    that changes nothing).
+  - Paths that fail on a value left out until it is given: simpler, but an
+    overlay could not set one right-table point without writing the whole
+    table first.
+  - Applying a shim as a moved hardpoint now: the hardware lengthens a link
+    and the mechanism then moves; moving the point instead would change the
+    geometry the hardpoints describe and give another car.
+- **Consequences.**
+  - The example car (the sports car with a driver) has 296 paths. On it,
+    with every optional value given, each path reads back what is written
+    and changes no other path's value (87 945 checks, 0.4 s).
+  - Not by path yet: the tyre's Magic Formula coefficients, curves, the
+    aerodynamic map and tyre models; task 8.2's files.
+- **Record.** Journal: Phase 8, the vehicle data model, part 2;
+  `docs/vehicle-data.md`, `tests/vehicle/test_parameters.cpp`.

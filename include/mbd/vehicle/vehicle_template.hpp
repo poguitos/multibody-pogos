@@ -191,6 +191,27 @@ struct AntiRollBarLinks {
     AntiRollBarLinks translated(const Vec3& d) const;
 };
 
+/// A stack of shims (task 8.1, D51): its thickness at the design position,
+/// where the hardpoints describe the car, and in the car's setup [m]. The
+/// difference lengthens (or shortens) a link by as much.
+struct ShimStack {
+    Real design{0.0};
+    Real setup{0.0};
+    Real change() const { return setup - design; }
+};
+
+/// An axle's shims, as the hardware sets them, on its left and right corner:
+/// camber (between a double wishbone's upper ball joint and its arm: the
+/// arm lengthens), toe (the tie rod lengthens) and pushrod (the pushrod
+/// lengthens). Applied through the assembly by the setup procedure of task
+/// 8.4; until then build_vehicle refuses a setup unlike its design
+/// (MBD-V010).
+struct AxleShims {
+    std::array<ShimStack, 2> camber{};   ///< Left, right
+    std::array<ShimStack, 2> toe{};
+    std::array<ShimStack, 2> pushrod{};
+};
+
 // ============================================================================
 // Axle configuration
 // ============================================================================
@@ -305,6 +326,8 @@ struct AxleConfig {
     Real upright_mass{15.0};
     Real axle_mass{60.0};     ///< A solid axle with its hubs, a rod between its wheel centres
     Real rocker_mass{1.5};    ///< A pushrod's rocker, among its three points
+
+    AxleShims shims;          ///< Adjustments (task 8.1)
 };
 
 // ============================================================================

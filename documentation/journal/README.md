@@ -116,3 +116,4 @@ work began, `YYYY-MM-DD_short-title.md`.
 | 27 Nov 2026 | [Phase 7: subsystem tests](2026-11-27_phase-7-subsystem-tests.md) | 7.12, D73 | see git log | At the time |
 | 27 Nov 2026 | [Phase 7 retrospective](2026-11-27_phase-7-retrospective.md) | Phase 7 gate; H.6 for Phase 7 | see git log | At the time |
 | 28 Nov 2026 | [Phase 8: the vehicle data model, part 1](2026-11-28_phase-8-data-model.md) | 8.1, D74 | see git log | At the time |
+| 28 Nov 2026 | [Phase 8: the vehicle data model, part 2](2026-11-28_phase-8-parameters.md) | 8.1, D75 | see git log | At the time |

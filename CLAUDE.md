@@ -13,7 +13,7 @@ agent (plan task H.7, decision D42). Read them before the first change.
 | Design decisions D1 onwards, with context and alternatives | `documentation/decisions.md` |
 | The journal: an entry per task, its index, the template | `documentation/journal/` (`README.md`, `TEMPLATE.md`), raw measurements in `journal/data/` |
 | The book's outline and bibliography | `documentation/book/` |
-| How the program works | `docs/conventions.md`, `docs/kernel.md`, `docs/integrators.md`, `docs/performance.md`, `docs/hmmwv.md`, `docs/python.md`, `docs/model-files.md`, `docs/tyres.md`, `docs/suspensions.md`, `docs/powertrain.md`, `docs/brakes.md`, `docs/aerodynamics.md`, `docs/mass-properties.md` |
+| How the program works | `docs/conventions.md`, `docs/kernel.md`, `docs/integrators.md`, `docs/performance.md`, `docs/hmmwv.md`, `docs/python.md`, `docs/model-files.md`, `docs/tyres.md`, `docs/suspensions.md`, `docs/powertrain.md`, `docs/brakes.md`, `docs/aerodynamics.md`, `docs/mass-properties.md`, `docs/vehicle-data.md` |
 | The Python interface: the package, its bindings, its tests, its packaging | `python/multibody/`, `python/src/`, `python/tests/` (D52), `pyproject.toml` (D53) |
 | What is validated, against what, and what is not | `docs/validation.md` |
 | Help: how-to guides, troubleshooting, the message catalogue | `docs/help/` |
@@ -90,8 +90,11 @@ list mended (`main` fast-forwarded to that fix). Task 8.1, part 1 (D74, with
 the author's three answers): every point of a car in the vehicle frame (ISO
 8855 axes, the origin on the ground below the middle of the front axle; the
 chassis body's frame), left hardpoint tables mirrored unless a right one is
-given, `VehicleTemplate` reshaped in place; part 2, parameters by path, is
-next. Conda environments for the project pin
+given, `VehicleTemplate` reshaped in place; part 2 (D75): parameters by path
+(`mbd/vehicle/parameters.hpp`, one list of fields in
+`src/vehicle/parameters.cpp`: a field added to the template must be added
+there), parameter sets, shims refused by the builder until task 8.4;
+`docs/vehicle-data.md`. Task 8.2, the file format, is next. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

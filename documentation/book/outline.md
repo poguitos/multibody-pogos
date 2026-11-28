@@ -368,7 +368,12 @@ front-view instant centre as an exact statement about a mechanism's
 velocities; two links to one point as an arm; a brake's threshold against a
 compliant driveline, and an allowance that failed because its estimate
 left out an inertia multiplied by a gear ratio squared. *J: Phase 7,
-subsystem tests. D73.*
+subsystem tests. D73.* (Phase 8) The vehicle data model: a car's points
+in one frame, the right side as a mirror that includes directions; why an
+integrator's error follows a free body's coordinates, and the translation
+that proved a moved frame changed no car; a car's parameters as paths that
+files, overlays, tests and optimisers share. *J: Phase 8, the vehicle data
+model, parts 1 and 2. D74, D75.*
 
 Already marked for vehicle analyses (9): the virtual kingpin, the steering
 axis of a five-link as the screw axis of a motion, decided by what is held,

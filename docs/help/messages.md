@@ -1141,6 +1141,33 @@ RL or RR> has no tyre`
   moments add up to at least the largest. A lumped mass without inertia of
   its own takes a zero matrix.
 
+### MBD-V009
+
+`'<path>' is not a parameter of the vehicle; the nearest is '<path>'` /
+`<path>: the value must be <a number, a point (three numbers), true or false,
+one of its names, a text>` / `<path>: '<name>' is not one of <names>`, each
+followed by `(in the parameter set '<name>')` when a set gave it
+
+- **Means:** a vehicle parameter was addressed by a path that is not one
+  (usually a misspelling: the message names the nearest path), given a value
+  of another kind, or a choice that is not one of its names (task 8.1,
+  `mbd/vehicle/parameters.hpp`, `docs/vehicle-data.md`).
+- **What to do:** correct the path or the value; `parameters(t)` lists every
+  path with its kind, unit and choices. A point's components are paths of
+  their own (`front_axle.wheel_centre.x`).
+
+### MBD-V010
+
+`build_vehicle: a shim stack whose setup thickness differs from its design
+thickness changes a link's length, which the setup procedure of task 8.4
+will apply; it is not written yet`
+
+- **Means:** an axle's shims (`AxleConfig::shims`) were given a setup
+  thickness unlike their design thickness. The change lengthens a link, which
+  only an assembly with the installed coordinates held can apply (task 8.4).
+- **What to do:** until task 8.4, give equal design and setup thicknesses,
+  and move the hardpoint instead.
+
 ## I: model files
 
 Every message names its place in the file, as a path from the top:
