@@ -57,8 +57,8 @@ map->nodes[1] = {0.05, 0.09, 0.13};          // rear ride height [m]
 map->nodes[4] = {-0.1, 0.0, 0.1};            // yaw [rad]; pitch and roll: one node each
 map->values = /* 27 sets of six, the front ride height's index changing fastest */;
 tmpl.chassis.aero_map = map;
-tmpl.chassis.aero_front_point = mbd::Vec3(1.4, 0.0, -0.25);
-tmpl.chassis.aero_rear_point = mbd::Vec3(-1.5, 0.0, -0.25);
+tmpl.chassis.aero_front_point = mbd::Vec3(0.15, 0.0, 0.05);   // vehicle frame
+tmpl.chassis.aero_rear_point = mbd::Vec3(-2.75, 0.0, 0.05);
 mbd::AerodynamicForce* aero = vehicle.install_aerodynamics(sys);
 aero->params.wind = [](const mbd::Vec3& p) { return mbd::Vec3(0.0, p.x() > 200.0 ? -8.0 : 0.0, 0.0); };
 ```

@@ -72,7 +72,12 @@ Spatial vectors are ordered `[angular; linear]` everywhere (decision D1).
 
 The core (joints, constraints, dynamics, integration) assumes no axes: it takes gravity as a vector, `(0, 0, −9.81)` by default. The vehicle layer's axes are decided in one place, `mbd/vehicle/axes.hpp`: the builders set gravity from `iso_gravity()`. The tyres take the ground from a road (`mbd/forces/road.hpp`, task 7.2, D61), whose heights are along Z and which gives its own normal and friction at each point; the aerodynamics, which measure ride height above flat ground unless given a road (task 7.10, D71), are given `ground_up(gravity)`, the unit vector against gravity. No element assumes a world axis is up. The vehicle's own up is its chassis's Z axis (the anti-roll bar measures wheel travel along it).
 
-Hardpoints are given for a left corner (Y outboard); the right side mirrors Y.
+**The vehicle frame** (task 8.1, D74): these axes, with the origin on the
+ground below the middle of the front axle at the design ride height. The
+chassis body's frame is the vehicle frame, and every point of a vehicle (its
+hardpoints, centres of mass, lumped masses, aerodynamic points) is given in
+it. Hardpoints are given for a left corner (Y outboard); the right side
+mirrors Y unless the axle gives a right table.
 
 Before task 7.1 the vehicle layer used X forward, Y up and called +Z "left", which with Y up is geometrically the right: the mirror image of the car its labels described. The move kept every label (left stays left) and so changed no result read through them; the comparison is in the journal (Phase 7, axes).
 

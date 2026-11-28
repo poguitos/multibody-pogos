@@ -92,9 +92,9 @@ TEST_CASE("Subsystems: a double wishbone turns its upright about the front-view 
     const VehicleTemplate t = VehicleTemplate::SportsCar();
     const DwbHardpoints& h = t.front_axle.dwb;
     REQUIRE(h.arm_axis == Vec3::UnitX());
-    const Vec3 W(t.front_axle_x, t.front_axle.half_track, 0.0);
-    const Vec3 lower_pivot = W + h.lca_pivot_offset, lower_joint = W + h.lca_outer_offset;
-    const Vec3 upper_pivot = W + h.uca_pivot_offset, upper_joint = W + h.uca_outer_offset;
+    const Vec3 W = t.front_axle.wheel_centre;
+    const Vec3 lower_pivot = h.lca_pivot, lower_joint = h.lca_outer;
+    const Vec3 upper_pivot = h.uca_pivot, upper_joint = h.uca_outer;
     const Vec3 d_upper = upper_joint - upper_pivot;
     const Eigen::Vector2d ic = meet(lower_pivot, lower_joint, upper_pivot, Eigen::Vector2d(d_upper.y(), d_upper.z()));
     const InstantCentre p = predicted(W, ic);
@@ -122,9 +122,9 @@ TEST_CASE("Subsystems: a McPherson strut turns its upright about the front-view 
     REQUIRE(t.front_axle.suspension_type == SuspensionType::McPherson);
     const McPhersonHardpoints& h = t.front_axle.mcpherson;
     REQUIRE(h.arm_axis == Vec3::UnitX());
-    const Vec3 W(t.front_axle_x, t.front_axle.half_track, 0.0);
-    const Vec3 pivot = W + h.lca_pivot_offset, joint = W + h.lca_outer_offset;
-    const Vec3 top = W + h.strut_top_offset, strut = top - (W + h.strut_lower_offset);
+    const Vec3 W = t.front_axle.wheel_centre;
+    const Vec3 pivot = h.lca_pivot, joint = h.lca_outer;
+    const Vec3 top = h.strut_top, strut = top - h.strut_lower;
     const Eigen::Vector2d ic = meet(pivot, joint, top, Eigen::Vector2d(-strut.z(), strut.y()));
     const InstantCentre p = predicted(W, ic);
 
@@ -153,10 +153,9 @@ TEST_CASE("Subsystems: a five-link laid out as a double wishbone moves as the do
     VehicleTemplate five = dwb;
     five.front_axle.suspension_type = SuspensionType::FiveLink;
     const Vec3 e(0.15, 0.0, 0.0);   // half the spacing of each arm's two chassis points, along its axis
-    five.front_axle.five_link.inner_offset = {{h.lca_pivot_offset - e, h.lca_pivot_offset + e, h.uca_pivot_offset - e,
-                                               h.uca_pivot_offset + e, h.tierod_inner_offset}};
-    five.front_axle.five_link.outer_offset = {{h.lca_outer_offset, h.lca_outer_offset, h.uca_outer_offset,
-                                               h.uca_outer_offset, h.tierod_outer_offset}};
+    five.front_axle.five_link.inner = {{h.lca_pivot - e, h.lca_pivot + e, h.uca_pivot - e, h.uca_pivot + e,
+                                        h.tierod_inner}};
+    five.front_axle.five_link.outer = {{h.lca_outer, h.lca_outer, h.uca_outer, h.uca_outer, h.tierod_outer}};
 
     const Rates a = design_rates(dwb, 0);
     const Rates b = design_rates(five, 0);

@@ -17,10 +17,9 @@ how it was checked, and what is left out.
 ## The chassis
 
 - **Its own mass, centre of mass and inertia.** `mass` is the chassis body
-  alone. `com` is its centre of mass in the chassis frame (whose origin is
-  the point the axles are placed from, at the wheel centres' height at the
-  design position in a car with a linkage corner; a car of simple corners
-  only hangs its wheels below it by its springs' lengths). `inertia` is its
+  alone. `com` is its centre of mass in the vehicle frame (the chassis
+  body's frame since task 8.1: the origin on the ground below the middle of
+  the front axle at the design ride height). `inertia` is its
   rotational inertia about `com`, in the
   chassis's axes, products of inertia included with the tensor's minus
   signs (I_xz = -sum(m x z)). Without `inertia` the chassis has the inertia
@@ -41,15 +40,15 @@ how it was checked, and what is left out.
 
 ```cpp
 mbd::VehicleTemplate t = mbd::VehicleTemplate::SportsCar();
-t.chassis.com = mbd::Vec3(0.08, 0.0, 0.21);
+t.chassis.com = mbd::Vec3(-1.17, 0.0, 0.51);   // in the vehicle frame
 mbd::Mat3 J;
 J << 450.0, 0.0, -50.0,
      0.0, 1800.0, 0.0,
      -50.0, 0.0, 1950.0;
 t.chassis.inertia = J;
 t.chassis.lumped_masses = {
-    {"driver", 75.0, mbd::Vec3(-0.2, 0.37, 0.1), mbd::Mat3::Zero()},
-    {"fuel", 45.0, mbd::Vec3(-1.0, 0.0, -0.05), mbd::Mat3::Zero()},
+    {"driver", 75.0, mbd::Vec3(-1.45, 0.37, 0.40), mbd::Mat3::Zero()},
+    {"fuel", 45.0, mbd::Vec3(-2.25, 0.0, 0.25), mbd::Mat3::Zero()},
 };
 mbd::kernel::System sys;
 mbd::VehicleHandle vh = mbd::build_vehicle(sys, t);
@@ -103,9 +102,9 @@ says.
 ## How it was checked
 
 - **The report matches the inputs** (the plan's test). A car of simple
-  front corners and trailing arms at the back, its axles 1.2 m ahead of and
-  1.5 m behind the chassis frame's origin on tracks of 1.6 m and 1.52 m. Its
-  chassis is 1250 kg with its centre of mass at (0.08, 0.012, 0.21) m and a
+  front corners and trailing arms at the back, its axles 2.7 m apart on
+  tracks of 1.6 m and 1.52 m. Its chassis is 1250 kg with its centre of mass
+  1.12 m behind the front axle, 0.012 m left and 0.51 m up, and a
   tensor with products of inertia. It carries a driver of 75 kg with an
   inertia of its own, 45 kg of fuel and a 60 kg payload. Every number of the
   report is computed again in the test from these inputs alone, part by

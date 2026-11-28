@@ -64,85 +64,114 @@ enum class SpringLayout {
 };
 
 // ============================================================================
-// Per-corner hardpoint configuration
+// The vehicle frame and the hardpoint tables (plan task 8.1, D74)
 // ============================================================================
+//
+// Every point of a vehicle is given in the vehicle frame: ISO 8855's axes (X
+// forward, Y left, Z up), its origin on the ground below the middle of the
+// front axle at the design ride height. The chassis body's frame is the
+// vehicle frame. A hardpoint table holds a left corner's points; the right
+// corner's are their mirror images in the X-Z plane unless the axle gives a
+// table of its own for the right (AxleConfig's *_right members). The default
+// tables are an example corner whose wheel centre is at
+// example_wheel_centre; `translated` moves a table, AxleConfig::move_to an
+// axle with all its tables.
 
-/// DWB hardpoints expressed relative to the wheel center, for a left corner.
-/// These are transformed to world coordinates by the builder using
-/// the corner's position on the vehicle; a right corner mirrors Y.
+/// The default tables' wheel centre: a front left wheel 0.8 m from the centre
+/// line, 0.30 m above the ground [m].
+inline const Vec3 example_wheel_centre{0.0, 0.8, 0.30};
+
+/// A point's (or a direction's) mirror image in the vehicle's X-Z plane.
+inline Vec3 mirrored(const Vec3& v) { return Vec3(v.x(), -v.y(), v.z()); }
+
+/// Double wishbone (left corner): the arms' pivots on their axis (both arms
+/// turn about arm_axis) and their outer ball joints, the tie rod's ends, and
+/// the spring unit's mounts, coil-over or pushrod and rocker.
 struct DwbHardpoints {
-    // Offsets from wheel center (ISO 8855: X forward, Y to the left, which is
-    // outboard for a left corner, Z up)
-    Vec3 lca_pivot_offset{0.0, -0.40, -0.05};
-    Vec3 lca_outer_offset{0.0, -0.08, -0.10};
-    Vec3 uca_pivot_offset{0.0, -0.33, 0.13};
-    Vec3 uca_outer_offset{0.0, -0.10, 0.10};
-    Vec3 tierod_inner_offset{0.10, -0.42, -0.03};
-    Vec3 tierod_outer_offset{0.10, -0.08, -0.05};
-    Vec3 arm_axis{Vec3::UnitX()};
+    Vec3 lca_pivot{0.0, 0.40, 0.25};
+    Vec3 lca_outer{0.0, 0.72, 0.20};
+    Vec3 uca_pivot{0.0, 0.47, 0.43};
+    Vec3 uca_outer{0.0, 0.70, 0.40};
+    Vec3 tierod_inner{0.10, 0.38, 0.27};
+    Vec3 tierod_outer{0.10, 0.72, 0.25};
+    Vec3 arm_axis{Vec3::UnitX()};   ///< A direction
 
     // The coil-over (SpringLayout::CoilOver): from the chassis to the lower arm.
-    Vec3 spring_chassis_offset{0.0, -0.08, 0.20};
-    Vec3 spring_arm_offset{0.0, -0.08, -0.10};
+    Vec3 spring_chassis{0.0, 0.72, 0.50};
+    Vec3 spring_arm{0.0, 0.72, 0.20};
 
     // The pushrod (SpringLayout::Pushrod): from the lower arm to the rocker,
     // which turns about rocker_axis through rocker_pivot on the chassis; the
     // spring unit from the rocker to the chassis.
-    Vec3 pushrod_arm_offset{0.0, -0.12, -0.07};
-    Vec3 rocker_pivot_offset{0.0, -0.45, 0.18};
-    Vec3 rocker_axis{Vec3::UnitX()};
-    Vec3 rocker_pushrod_offset{0.0, -0.40, 0.21};
-    Vec3 rocker_spring_offset{0.0, -0.48, 0.25};
-    Vec3 pushrod_spring_chassis_offset{0.0, -0.78, 0.25};
+    Vec3 pushrod_arm{0.0, 0.68, 0.23};
+    Vec3 rocker_pivot{0.0, 0.35, 0.48};
+    Vec3 rocker_axis{Vec3::UnitX()};   ///< A direction
+    Vec3 rocker_pushrod{0.0, 0.40, 0.51};
+    Vec3 rocker_spring{0.0, 0.32, 0.55};
+    Vec3 pushrod_spring_chassis{0.0, 0.02, 0.55};
+
+    DwbHardpoints translated(const Vec3& d) const;
+    DwbHardpoints mirrored() const;
 };
 
-/// McPherson hardpoints expressed relative to the wheel center, as above.
+/// McPherson strut (left corner): the lower arm's pivot (on arm_axis) and
+/// ball joint, the strut's top mount on the chassis and a point of its axis
+/// on the upright, the tie rod's ends.
 struct McPhersonHardpoints {
-    Vec3 lca_pivot_offset{0.0, -0.40, -0.05};
-    Vec3 lca_outer_offset{0.0, -0.10, -0.10};
-    Vec3 strut_top_offset{0.0, -0.20, 0.40};
-    Vec3 strut_lower_offset{0.0, -0.03, 0.13};
-    Vec3 tierod_inner_offset{0.10, -0.42, -0.03};
-    Vec3 tierod_outer_offset{0.10, -0.07, -0.05};
-    Vec3 arm_axis{Vec3::UnitX()};
+    Vec3 lca_pivot{0.0, 0.40, 0.25};
+    Vec3 lca_outer{0.0, 0.70, 0.20};
+    Vec3 strut_top{0.0, 0.60, 0.70};
+    Vec3 strut_lower{0.0, 0.77, 0.43};
+    Vec3 tierod_inner{0.10, 0.38, 0.27};
+    Vec3 tierod_outer{0.10, 0.73, 0.25};
+    Vec3 arm_axis{Vec3::UnitX()};   ///< A direction
+
+    McPhersonHardpoints translated(const Vec3& d) const;
+    McPhersonHardpoints mirrored() const;
 };
 
-/// Five-link hardpoints relative to the wheel centre, for a left corner (a
-/// right one mirrors Y): each link's inner point (on the chassis; the fifth,
-/// the toe link, on the rack of a steered axle) and outer point (on the
-/// upright), and the coil-over from the chassis to the upright.
+/// Five-link (left corner): each link's inner point (on the chassis; the
+/// fifth, the toe link, on the rack of a steered axle) and outer point (on
+/// the upright), and the coil-over from the chassis to the upright.
 struct FiveLinkHardpoints {
-    std::array<Vec3, 5> inner_offset{{Vec3(-0.35, -0.40, -0.13), Vec3(0.00, -0.50, -0.13), Vec3(-0.25, -0.35, 0.14),
-                                      Vec3(0.05, -0.45, 0.14), Vec3(0.20, -0.45, -0.06)}};
-    std::array<Vec3, 5> outer_offset{{Vec3(-0.05, -0.03, -0.13), Vec3(0.00, -0.03, -0.16), Vec3(-0.05, -0.05, 0.12),
-                                      Vec3(0.05, -0.05, 0.12), Vec3(0.10, -0.03, -0.08)}};
-    Vec3 spring_chassis_offset{0.0, -0.12, 0.25};
-    Vec3 spring_upright_offset{0.0, -0.12, -0.10};
+    std::array<Vec3, 5> inner{{Vec3(-0.35, 0.40, 0.17), Vec3(0.00, 0.30, 0.17), Vec3(-0.25, 0.45, 0.44),
+                               Vec3(0.05, 0.35, 0.44), Vec3(0.20, 0.35, 0.24)}};
+    std::array<Vec3, 5> outer{{Vec3(-0.05, 0.77, 0.17), Vec3(0.00, 0.77, 0.14), Vec3(-0.05, 0.75, 0.42),
+                               Vec3(0.05, 0.75, 0.42), Vec3(0.10, 0.77, 0.22)}};
+    Vec3 spring_chassis{0.0, 0.68, 0.55};
+    Vec3 spring_upright{0.0, 0.68, 0.20};
+
+    FiveLinkHardpoints translated(const Vec3& d) const;
+    FiveLinkHardpoints mirrored() const;
 };
 
-/// Trailing-arm hardpoints relative to the wheel centre, for a left corner:
-/// the arm's hinge (a point on it and its direction; a right corner mirrors
-/// both), and the coil-over from the chassis to the arm.
+/// Trailing arm (left corner): the arm's hinge (a point on it and its
+/// direction), and the coil-over from the chassis to the arm.
 struct TrailingArmHardpoints {
-    Vec3 pivot_offset{0.45, -0.35, 0.02};
-    Vec3 axis{Vec3::UnitY()};
-    Vec3 spring_chassis_offset{-0.05, -0.15, 0.32};
-    Vec3 spring_arm_offset{-0.05, -0.15, 0.0};
+    Vec3 pivot{0.45, 0.45, 0.32};
+    Vec3 axis{Vec3::UnitY()};   ///< A direction
+    Vec3 spring_chassis{-0.05, 0.65, 0.62};
+    Vec3 spring_arm{-0.05, 0.65, 0.30};
+
+    TrailingArmHardpoints translated(const Vec3& d) const;
+    TrailingArmHardpoints mirrored() const;
 };
 
-/// Solid-axle hardpoints relative to the axle's centre (midway between the
-/// wheel centres): the lower trailing links (left; the right mirrored), the
-/// central upper link, the Panhard rod (its chassis end on the right, its
-/// axle end on the left) and the coil-overs (left; mirrored).
+/// Solid axle: the whole axle in one table (no right table). The lower
+/// trailing links and the coil-overs are given on the left and mirrored for
+/// the right; the central upper link and the Panhard rod (its chassis end on
+/// the right, its axle end on the left) as they are.
 struct SolidAxleHardpoints {
-    Vec3 lower_chassis_offset{0.50, 0.45, -0.05};
-    Vec3 lower_axle_offset{0.0, 0.45, -0.10};
-    Vec3 upper_chassis_offset{0.35, 0.0, 0.15};
-    Vec3 upper_axle_offset{0.0, 0.0, 0.12};
-    Vec3 panhard_chassis_offset{0.0, -0.55, 0.05};
-    Vec3 panhard_axle_offset{0.0, 0.55, 0.05};
-    Vec3 spring_chassis_offset{0.0, 0.55, 0.30};
-    Vec3 spring_axle_offset{0.0, 0.55, 0.0};
+    Vec3 lower_chassis{0.50, 0.45, 0.25};
+    Vec3 lower_axle{0.0, 0.45, 0.20};
+    Vec3 upper_chassis{0.35, 0.0, 0.45};
+    Vec3 upper_axle{0.0, 0.0, 0.42};
+    Vec3 panhard_chassis{0.0, -0.55, 0.35};
+    Vec3 panhard_axle{0.0, 0.55, 0.35};
+    Vec3 spring_chassis{0.0, 0.55, 0.60};
+    Vec3 spring_axle{0.0, 0.55, 0.30};
+
+    SolidAxleHardpoints translated(const Vec3& d) const;
 };
 
 /// An anti-roll bar acting through drop links (task 7.6): a torsion bar
@@ -150,14 +179,16 @@ struct SolidAxleHardpoints {
 /// about the bar's lateral axis and pressed by a drop link from its arm's
 /// end to the corner (the lower arm of a double wishbone or McPherson, else
 /// the upright, the trailing arm or the axle); the bar's torsional
-/// stiffness between the halves. Offsets from the left wheel centre; the
-/// right side mirrored.
+/// stiffness between the halves. The left half's points; the right half
+/// mirrors them (the bar is one part: no right table).
 struct AntiRollBarLinks {
     bool enabled{false};   ///< Off: AxleConfig::k_arb acts through VehicleHandle::install_anti_roll_bars
-    Vec3 bearing_offset{-0.25, -0.40, 0.05};
-    Vec3 arm_end_offset{-0.05, -0.40, 0.05};
-    Vec3 link_lower_offset{-0.05, -0.30, -0.08};
+    Vec3 bearing{-0.25, 0.40, 0.35};
+    Vec3 arm_end{-0.05, 0.40, 0.35};
+    Vec3 link_lower{-0.05, 0.50, 0.22};
     Real arm_mass{1.0};    ///< Each half, a rod from its bearing to its arm's end [kg]
+
+    AntiRollBarLinks translated(const Vec3& d) const;
 };
 
 // ============================================================================
@@ -168,8 +199,12 @@ struct AxleConfig {
     SuspensionType suspension_type{SuspensionType::Simple};
     bool is_steered{false};
 
-    // Geometry
-    Real half_track{0.8};
+    /// The left wheel's centre at the design position, in the vehicle frame
+    /// [m]: the axle's place and half its track. A simple axle in a car of
+    /// simple corners only takes its spring's top mount here, its wheel
+    /// hanging below by the spring's length (as before task 8.1).
+    Vec3 wheel_centre{example_wheel_centre};
+    std::optional<Vec3> wheel_centre_right;   ///< The right wheel's, when not the left's mirror image
 
     // Spring-damper
     Real k_spring{25000.0};
@@ -233,12 +268,32 @@ struct AxleConfig {
         return tyre_model ? tyre_model : std::make_shared<MagicFormulaTyre>(tyre);
     }
 
-    // Hardpoints (used only when suspension_type != Simple)
+    // Hardpoints (used only when suspension_type != Simple): the left
+    // corner's, in the vehicle frame; the right corner's are their mirror
+    // images unless a right table is given.
     DwbHardpoints dwb;
     McPhersonHardpoints mcpherson;
     FiveLinkHardpoints five_link;
     TrailingArmHardpoints trailing_arm;
     SolidAxleHardpoints solid_axle;
+    std::optional<DwbHardpoints> dwb_right;
+    std::optional<McPhersonHardpoints> mcpherson_right;
+    std::optional<FiveLinkHardpoints> five_link_right;
+    std::optional<TrailingArmHardpoints> trailing_arm_right;
+
+    /// The wheel centre and the tables of one side (right: the right table,
+    /// or the left's mirror image).
+    Vec3 centre(bool right) const;
+    DwbHardpoints dwb_points(bool right) const;
+    McPhersonHardpoints mcpherson_points(bool right) const;
+    FiveLinkHardpoints five_link_points(bool right) const;
+    TrailingArmHardpoints trailing_arm_points(bool right) const;
+    /// The axle's centre: midway between its wheel centres.
+    Vec3 axle_centre() const { return 0.5 * (centre(false) + centre(true)); }
+
+    /// Move the axle so that its left wheel centre is at `wc`: the wheel
+    /// centres and every table (right ones included) by the same amount.
+    AxleConfig& move_to(const Vec3& wc);
 
     // Masses of the linkage's parts [kg] (task 7.6, F9: where each lies
     // follows from its joints, mbd/vehicle/suspension/mass.hpp). An arm (a
@@ -289,6 +344,11 @@ struct SteeringConfig {
     /// from the pinion up and back to the steering wheel.
     Vec3 column_axis{-0.906, 0.0, 0.423};
     Real stop_stiffness{1e6};        ///< The rack's stops [N/m]
+    /// Where the rack's mass is, in the vehicle frame [m]; not given: the
+    /// chassis's centre of mass, where the template has put it since task
+    /// 7.6 (the rack's frame, and the tie rods' inner points on it, are the
+    /// chassis frame's at zero travel either way).
+    std::optional<Vec3> rack_centre;
 };
 
 // ============================================================================
@@ -301,25 +361,25 @@ struct SteeringConfig {
 struct LumpedMass {
     std::string name;
     Real mass{0.0};                    ///< [kg], not negative
-    Vec3 position{Vec3::Zero()};       ///< Its centre of mass in the chassis frame [m]
+    Vec3 position{Vec3::Zero()};       ///< Its centre of mass in the vehicle frame [m]
     /// Its rotational inertia about its centre of mass, in the chassis's axes
     /// [kg m^2]; zero for a point mass.
     Mat3 inertia{Mat3::Zero()};
 };
 
-// The chassis frame: its origin is the point the axles' positions are
-// measured from (front_axle_x ahead of it, rear_axle_x behind); its axes
-// ISO 8855's. In a car with a linkage corner the wheel centres are at its
-// height at the design position; a car of simple corners only hangs them
-// below it by its springs' lengths.
+// The chassis body's frame is the vehicle frame (task 8.1): ISO 8855's axes,
+// its origin on the ground below the middle of the front axle at the design
+// ride height.
 struct ChassisConfig {
     /// The chassis body's own mass [kg], without lumped_masses.
     Real mass{1400.0};
     /// The solid box whose inertia the chassis has when `inertia` is not
     /// given: half its lengths along X, Y and Z [m].
     Vec3 half_extents{1.5, 0.8, 0.3};
-    /// The chassis body's centre of mass in the chassis frame [m] (task 7.11).
-    Vec3 com{Vec3::Zero()};
+    /// The chassis body's centre of mass in the vehicle frame [m] (task
+    /// 7.11): by default midway along the default wheelbase, at the default
+    /// wheel centres' height.
+    Vec3 com{-1.35, 0.0, 0.30};
     /// The chassis body's rotational inertia about `com`, in the chassis's
     /// axes [kg m^2], products of inertia included (off the diagonal, with
     /// their minus signs: I_xz = -sum(m x z)). Not given: the solid box.
@@ -330,15 +390,20 @@ struct ChassisConfig {
     // Aerodynamics (optional)
     Real CdA{0.7};                       ///< Drag area [m^2]
     Real ClA{0.0};                       ///< Downforce area [m^2]
-    Vec3 aero_cop_offset{Vec3::Zero()};  ///< The centre of pressure in the chassis frame [m]
+    /// The centre of pressure in the vehicle frame [m]; not given: the
+    /// chassis's centre of mass.
+    std::optional<Vec3> aero_cop;
     Real aero_h_ref{0.10};
     Real aero_dClA_dh{0.0};
     /// A map of the forces and moments (task 7.10, mbd/forces/aerodynamics.hpp);
     /// when set it replaces the constant model above.
     std::shared_ptr<const AeroMap> aero_map;
-    Vec3 aero_reference_point{Vec3::Zero()};   ///< The map's moments are about it (chassis frame)
-    Vec3 aero_front_point{Vec3::Zero()};       ///< The front ride height's point (chassis frame)
-    Vec3 aero_rear_point{Vec3::Zero()};        ///< The rear's
+    /// The map's moments are about this point, and the front and rear ride
+    /// heights are those of these two (vehicle frame) [m]; each not given:
+    /// the chassis's centre of mass.
+    std::optional<Vec3> aero_reference_point;
+    std::optional<Vec3> aero_front_point;
+    std::optional<Vec3> aero_rear_point;
 };
 
 // ============================================================================
@@ -354,12 +419,20 @@ struct VehicleTemplate {
     SteeringConfig steering;
     DrivetrainParams drivetrain;
 
-    // The axles' wheel centres ahead of and behind the chassis frame's
-    // origin [m] (the chassis's centre of mass is ChassisConfig::com)
-    Real front_axle_x{1.35};
-    Real rear_axle_x{1.35};
+    /// The rear axle by default 2.7 m behind the front (each axle's place is
+    /// its wheel_centre).
+    VehicleTemplate() { rear_axle.move_to(Vec3(-2.7, 0.8, 0.30)); }
 
-    Real wheelbase() const { return front_axle_x + rear_axle_x; }
+    /// From the rear wheel centres to the front ones along X [m] (the
+    /// left's; the right's when they differ are not averaged in).
+    Real wheelbase() const { return front_axle.wheel_centre.x() - rear_axle.wheel_centre.x(); }
+
+    /// Move every point of the car by d [m]: its axles with their tables,
+    /// the chassis's centre of mass, its lumped masses, its aerodynamic points
+    /// and its rack's centre when given. The same car in a frame whose origin
+    /// is -d from the old one (a hardpoint table measured from another
+    /// origin, for instance).
+    VehicleTemplate& translate(const Vec3& d);
 
     /// The mass of every body the builder makes [kg]: the chassis with its
     /// lumped masses, the wheels, the linkages' arms, uprights, rockers and
@@ -571,8 +644,8 @@ struct VehicleHandle {
 namespace detail {
 
 /// Mirror a hardpoint for the right side of the vehicle: ISO 8855 has +Y to
-/// the left, so right side hardpoints have Y negated.
-inline Vec3 mirror_y(const Vec3& v) { return Vec3(v.x(), -v.y(), v.z()); }
+/// the left, so right side hardpoints have Y negated (mbd::mirrored).
+inline Vec3 mirror_y(const Vec3& v) { return mirrored(v); }
 
 /// Build a simple (prismatic) corner.
 CornerHandle build_simple_corner(
@@ -582,29 +655,14 @@ CornerHandle build_simple_corner(
     const AxleConfig& axle,
     const std::string& name);
 
-/// Convert DWB offset hardpoints to world coordinates for a given corner.
-DoubleWishboneParams make_dwb_params_for_corner(
-    const Vec3& wheel_center_chassis,
-    const DwbHardpoints& hp,
-    bool is_right_side,
-    Real arm_mass,
-    Real upright_mass);
-
-/// Convert McPherson offset hardpoints to world coordinates for a given corner.
-McPhersonParams make_mcpherson_params_for_corner(
-    const Vec3& wheel_center_chassis,
-    const McPhersonHardpoints& hp,
-    bool is_right_side,
-    Real arm_mass,
-    Real upright_mass);
-
-/// The same for a five-link corner, a trailing-arm corner, and a solid axle
-/// (whose centre is at (axle_x, 0, 0)).
-MultilinkParams make_five_link_params_for_corner(const Vec3& wheel_center_chassis, const AxleConfig& ax,
-                                                 bool is_right_side);
-TrailingArmParams make_trailing_arm_params_for_corner(const Vec3& wheel_center_chassis, const AxleConfig& ax,
-                                                      bool is_right_side);
-SolidAxleParams make_solid_axle_params(Real axle_x, const AxleConfig& ax);
+/// A corner's mechanism parameters from its axle's hardpoints, on one side:
+/// a double wishbone, a McPherson strut, a five-link, a trailing arm, and a
+/// solid axle (the whole axle), all in the vehicle frame.
+DoubleWishboneParams make_dwb_params_for_corner(const AxleConfig& ax, bool is_right_side);
+McPhersonParams make_mcpherson_params_for_corner(const AxleConfig& ax, bool is_right_side);
+MultilinkParams make_five_link_params_for_corner(const AxleConfig& ax, bool is_right_side);
+TrailingArmParams make_trailing_arm_params_for_corner(const AxleConfig& ax, bool is_right_side);
+SolidAxleParams make_solid_axle_params(const AxleConfig& ax);
 
 /// The mechanism of one linkage corner (double wishbone, McPherson,
 /// five-link, trailing arm) on `chassis_body`, as build_vehicle makes it
@@ -612,24 +670,22 @@ SolidAxleParams make_solid_axle_params(Real axle_x, const AxleConfig& ax);
 /// rocker, and where its spring unit's ends and its drop link are; not its
 /// spring unit nor its tyre. The tie rod's (toe link's) inner point is on
 /// `tierod_body`. Throws MBD-V002 for a steered trailing arm.
-CornerHandle build_linkage_corner(kernel::System& sys, BodyIndex chassis_body, const Vec3& wheel_center_chassis,
-                                  const AxleConfig& ax, bool is_right_side, BodyIndex tierod_body,
-                                  const std::string& name);
+CornerHandle build_linkage_corner(kernel::System& sys, BodyIndex chassis_body, const AxleConfig& ax,
+                                  bool is_right_side, BodyIndex tierod_body, const std::string& name);
 
 /// A solid axle's mechanism, its two wheels and its spring units' ends (left
-/// corner first), its centre at (axle_x, 0, 0); not its spring units nor its
-/// tyres. Throws MBD-V002 for a steered solid axle.
-std::array<CornerHandle, 2> build_solid_axle_corners(kernel::System& sys, BodyIndex chassis_body, Real axle_x,
+/// corner first); not its spring units nor its tyres. Throws MBD-V002 for a
+/// steered solid axle.
+std::array<CornerHandle, 2> build_solid_axle_corners(kernel::System& sys, BodyIndex chassis_body,
                                                      const AxleConfig& ax, const std::string& name);
 
-/// One half of an anti-roll bar on drop links, on the side of `corner` (its
-/// axle's left wheel centre at left_wheel_center; the right side mirrored):
-/// the half on a hinge about Y at its bearing on the chassis, its frame
-/// there with the chassis's axes at the reference, and its drop link to the
-/// corner. The torsion between the halves is added by build_vehicle, once
-/// the bar's motion is known.
-void build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis_body, const Vec3& left_wheel_center,
-                              const AxleConfig& ax, CornerHandle& corner, bool is_right_side);
+/// One half of an anti-roll bar on drop links, on the side of `corner` (the
+/// right side mirrored): the half on a hinge about Y at its bearing on the
+/// chassis, its frame there with the chassis's axes at the reference, and its
+/// drop link to the corner. The torsion between the halves is added by
+/// build_vehicle, once the bar's motion is known.
+void build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis_body, const AxleConfig& ax,
+                              CornerHandle& corner, bool is_right_side);
 
 /// The mass of a steering rack [kg] (add_steering_rack).
 inline constexpr Real steering_rack_mass = 1.0;
@@ -688,7 +744,7 @@ void add_spring_unit(kernel::System& sys, const AxleConfig& ax, CornerHandle& co
 /// driven by its command when `rack` is not null.
 BodyIndex add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
                                    const std::shared_ptr<SteeringRack>& rack,
-                                   const std::string& name);
+                                   const std::string& name, const Vec3& mass_centre = Vec3::Zero());
 
 /// A steering column on `chassis_body` for the rack `rack_body` (task 7.7):
 /// the pinion and the steering wheel, each on a hinge about the column's
@@ -704,8 +760,7 @@ SteeringColumn add_steering_column(kernel::System& sys, BodyIndex chassis_body, 
 /// Rack travel per radian of toe for one corner: the corner alone on a fixed
 /// chassis, its rack moved by 5 mm, the toe measured before and after.
 /// Returns 0 if the mechanism cannot be solved or is not on a rack.
-Real calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax,
-                           const Vec3& wheel_center_chassis, bool is_right);
+Real calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax, bool is_right);
 
 } // namespace detail
 

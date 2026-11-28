@@ -125,11 +125,12 @@ TEST_CASE("Template: equilibrium tire loads are correct", "[template][equilibriu
     // One evaluation applies every force element at this state.
     sim.acceleration(sim.q, sim.v, sim.time);
 
-    // Front/rear loads depend on CG position (front_axle_x vs rear_axle_x)
+    // Front/rear loads depend on the CG's position between the axles
     const Real L = tmpl.wheelbase();
+    const Real a = tmpl.front_axle.wheel_centre.x() - tmpl.chassis.com.x();   // the CG to the front axle
     const Real W_total = tmpl.total_mass() * g_accel;
-    const Real W_front_per = W_total * tmpl.rear_axle_x / L * 0.5;
-    const Real W_rear_per  = W_total * tmpl.front_axle_x / L * 0.5;
+    const Real W_front_per = W_total * (L - a) / L * 0.5;
+    const Real W_rear_per  = W_total * a / L * 0.5;
 
     // Allow 5% tolerance — equilibrium is approximate with different F/R springs
     REQUIRE_THAT(vh.tire(0)->get_vertical_force(), WithinAbs(W_front_per, W_front_per * 0.05));

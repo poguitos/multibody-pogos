@@ -204,10 +204,9 @@ TEST_CASE("Suspensions: a pushrod's rocker multiplies the lower arm's turn by it
     REQUIRE(c.rocker_body > 0);
 
     const DwbHardpoints& h = t.front_axle.dwb;
-    const Vec3 wc(t.front_axle_x, t.front_axle.half_track, 0.0);
-    const Vec3 O_l = wc + h.lca_pivot_offset, A = wc + h.pushrod_arm_offset;
-    const Vec3 O_r = wc + h.rocker_pivot_offset, B = wc + h.rocker_pushrod_offset;
-    const Vec3 C = wc + h.rocker_spring_offset, S = wc + h.pushrod_spring_chassis_offset;
+    const Vec3 O_l = h.lca_pivot, A = h.pushrod_arm;
+    const Vec3 O_r = h.rocker_pivot, B = h.rocker_pushrod;
+    const Vec3 C = h.rocker_spring, S = h.pushrod_spring_chassis;
     const Vec3 X = Vec3::UnitX();
     const Real w_r = X.cross(A - O_l).dot(B - A) / X.cross(B - O_r).dot(B - A);
     const Real per_arm_turn = w_r * X.cross(C - O_r).dot((C - S).normalized());
@@ -234,15 +233,15 @@ TEST_CASE("Suspensions: a solid axle rolls about a point on its Panhard rod's li
     const BodyIndex chassis = sys.model.add_body(0, std::make_shared<kernel::FixedJointModel>(), Transform3::Identity(),
                                                  Transform3::Identity(),
                                                  RigidBodyInertia::from_solid_box(1000.0, Vec3(1.0, 0.5, 0.2)), "chassis");
-    const Real x = -t.rear_axle_x;
-    const auto both = detail::build_solid_axle_corners(sys, chassis, x, t.rear_axle, "axle");
+    const auto both = detail::build_solid_axle_corners(sys, chassis, t.rear_axle, "axle");
+    const Real z0 = t.rear_axle.wheel_centre.z();   // the wheel centres' design height
     for (int s = 0; s < 2; ++s) {
         const Real sign = s == 0 ? 1.0 : -1.0;
         sys.constraints.push_back(std::make_shared<kernel::Dot2>(
             kernel::Marker{0, Transform3::Identity()}, 2,
             kernel::Marker{both[static_cast<std::size_t>(s)].upright_body,
                            Transform3::FromTranslation(both[static_cast<std::size_t>(s)].wheel_center_in_upright)},
-            kernel::TimeFunction([sign](Real tt) { return sign * tt; }, [sign](Real) { return sign; },
+            kernel::TimeFunction([sign, z0](Real tt) { return z0 + sign * tt; }, [sign](Real) { return sign; },
                                  [](Real) { return 0.0; })));
     }
     Kinematics k(sys);
@@ -253,7 +252,7 @@ TEST_CASE("Suspensions: a solid axle rolls about a point on its Panhard rod's li
     const RigidBodyState a = kernel::body_state(data, both[0].upright_body);
     const Real w = a.w_WB.x();
     const Vec3 centre(a.p_WB.x(), a.p_WB.y() - a.v_WB.z() / w, a.p_WB.z() + a.v_WB.y() / w);
-    const SolidAxleParams p = detail::make_solid_axle_params(x, t.rear_axle);
+    const SolidAxleParams p = detail::make_solid_axle_params(t.rear_axle);
     const Vec3 rod = (p.panhard_axle - p.panhard_chassis).normalized();
     const Vec3 off = centre - p.panhard_chassis;
     const Real distance = std::abs(off.y() * rod.z() - off.z() * rod.y());
@@ -391,12 +390,10 @@ TEST_CASE("Suspensions: an anti-roll bar on drop links gives k_arb at the wheels
     const BodyIndex chassis = sys.model.add_body(0, std::make_shared<kernel::FixedJointModel>(), Transform3::Identity(),
                                                  Transform3::Identity(),
                                                  RigidBodyInertia::from_solid_box(1000.0, Vec3(1.0, 0.5, 0.2)), "chassis");
-    const Vec3 left_wc(t.front_axle_x, ax.half_track, 0.0);
-    std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, left_wc, ax, false, chassis, "L"),
-                                  detail::build_linkage_corner(sys, chassis, detail::mirror_y(left_wc), ax, true,
-                                                               chassis, "R")};
-    detail::build_anti_roll_bar_half(sys, chassis, left_wc, ax, c[0], false);
-    detail::build_anti_roll_bar_half(sys, chassis, left_wc, ax, c[1], true);
+    std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, chassis, "L"),
+                                  detail::build_linkage_corner(sys, chassis, ax, true, chassis, "R")};
+    detail::build_anti_roll_bar_half(sys, chassis, ax, c[0], false);
+    detail::build_anti_roll_bar_half(sys, chassis, ax, c[1], true);
     const TyreBody tyre = ax.tyre_body();
     const detail::CornerMotion m = detail::corner_motion(t, 0, tyre.free_radius);
     const Real r = m.bar_rate[0];
@@ -411,10 +408,11 @@ TEST_CASE("Suspensions: an anti-roll bar on drop links gives k_arb at the wheels
         for (const auto& constraint : sys.constraints) row += constraint->size();
         rows[static_cast<std::size_t>(s)] = row;
         const Real sign = s == 0 ? 1.0 : -1.0;
+        const Real z0 = ax.wheel_centre.z();   // the wheel centres' design height
         sys.constraints.push_back(std::make_shared<kernel::Dot2>(
             kernel::Marker{0, Transform3::Identity()}, 2,
             kernel::Marker{c[static_cast<std::size_t>(s)].upright_body, Transform3::Identity()},
-            kernel::TimeFunction([sign](Real tt) { return sign * tt; }, [sign](Real) { return sign; },
+            kernel::TimeFunction([sign, z0](Real tt) { return z0 + sign * tt; }, [sign](Real) { return sign; },
                                  [](Real) { return 0.0; })));
     }
     const Real delta = 1e-5;

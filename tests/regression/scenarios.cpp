@@ -139,11 +139,31 @@ Record hmmwv(Real scale, bool bushed, Integrator method, Real step, Real duratio
 // --- The vehicle template ----------------------------------------------------
 
 /// The chassis's placement and velocities, and the state elements' states.
-std::vector<Real> sedan_channels(const Simulator& sim, const VehicleHandle& vh)
+/// The chassis is recorded at the point that was its frame's origin before
+/// task 8.1 moved that origin to the front axle on the ground: each preset's
+/// chassis centre of mass. The references, recorded before, still hold.
+std::vector<Real> chassis_channels(const Simulator& sim, const VehicleHandle& vh)
 {
     const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
-    std::vector<Real> c{s.p_WB.x(), s.p_WB.y(), s.p_WB.z(), s.v_WB.x(), s.v_WB.y(), s.v_WB.z(),
-                        s.w_WB.x(), s.w_WB.y(), s.w_WB.z()};
+    const Vec3 r = s.q_WB * vh.tmpl.chassis.com;
+    const Vec3 p = s.p_WB + r, v = s.v_WB + s.w_WB.cross(r);
+    return {p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), s.w_WB.x(), s.w_WB.y(), s.w_WB.z()};
+}
+
+/// Move the car along world X so that the point recorded by chassis_channels
+/// is at X = 0, where the references (recorded before task 8.1) had it: a
+/// scenario on an uneven road must meet the same stretch of it.
+void place_as_recorded(Simulator& sim, const VehicleHandle& vh)
+{
+    const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
+    const Real x = (s.p_WB + s.q_WB * vh.tmpl.chassis.com).x();
+    sim.q(sim.system.model.idx_q[static_cast<std::size_t>(vh.chassis_body)]) -= x;
+    sim.refresh();
+}
+
+std::vector<Real> sedan_channels(const Simulator& sim, const VehicleHandle& vh)
+{
+    std::vector<Real> c = chassis_channels(sim, vh);
     for (Index k = 0; k < sim.x.size(); ++k) c.push_back(sim.x(k));
     return c;
 }
@@ -171,6 +191,7 @@ Record sedan_drive(Real scale)
     Simulator sim(sys);
     sim.method = Integrator::RK4;
     set_vehicle_equilibrium(sim, vh);
+    place_as_recorded(sim, vh);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
     dt.initialize(sim, vh);
@@ -198,6 +219,7 @@ Record sedan_slalom(Real scale)
     Simulator sim(sys);
     sim.method = Integrator::RK4;
     set_vehicle_equilibrium(sim, vh);
+    place_as_recorded(sim, vh);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
     dt.initialize(sim, vh);
@@ -217,9 +239,7 @@ Record sedan_slalom(Real scale)
 /// upright's toe and camber, then the state elements' states.
 std::vector<Real> car_channels(const Simulator& sim, const VehicleHandle& vh)
 {
-    const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
-    std::vector<Real> c{s.p_WB.x(), s.p_WB.y(), s.p_WB.z(), s.v_WB.x(), s.v_WB.y(), s.v_WB.z(),
-                        s.w_WB.x(), s.w_WB.y(), s.w_WB.z()};
+    std::vector<Real> c = chassis_channels(sim, vh);
     for (int k = 0; k < 4; ++k) {
         const RigidBodyState& w = sim.states()[static_cast<std::size_t>(vh.upright(k))];
         c.insert(c.end(), {vh.tire(k)->get_vertical_force(), vh.tire(k)->get_Fy(), extract_toe(w),
@@ -258,13 +278,16 @@ Record sports_car_turn(Real scale)
     tmpl.chassis.ClA = 1.2;
     tmpl.chassis.aero_h_ref = 0.6;
     tmpl.chassis.aero_dClA_dh = 3.0;
-    tmpl.chassis.aero_cop_offset = Vec3(0.2, 0.03, 0.05);   // forward, left, up (ISO 8855)
+    // Forward, left and up of the chassis frame's origin before task 8.1, the
+    // chassis's centre of mass (ISO 8855).
+    tmpl.chassis.aero_cop = tmpl.chassis.com + Vec3(0.2, 0.03, 0.05);
     System sys;
     VehicleHandle vh = build_vehicle(sys, tmpl);
     sys.model.gravity *= scale;
     Simulator sim(sys);
     sim.method = Integrator::RK4;
     set_vehicle_equilibrium(sim, vh);
+    place_as_recorded(sim, vh);
     vh.install_anti_roll_bars(sys, sim.states());
     vh.install_aerodynamics(sys);
     sim.initialize();
@@ -294,6 +317,7 @@ Record hatchback_brake(Real scale)
     Simulator sim(sys);
     sim.method = Integrator::RK4;
     set_vehicle_equilibrium(sim, vh);
+    place_as_recorded(sim, vh);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
     dt.initialize(sim, vh);
@@ -332,6 +356,7 @@ Record sedan_rough_road(Real scale)
     Simulator sim(sys);
     sim.method = Integrator::RK4;
     set_vehicle_equilibrium(sim, vh);
+    place_as_recorded(sim, vh);
     sim.v(sys.model.idx_v[static_cast<std::size_t>(vh.chassis_body)] + 3) = 15.0;   // forward
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
@@ -363,6 +388,7 @@ Record sedan_modes(Real scale)
     sys.model.gravity *= scale;
     Simulator sim(sys);
     set_vehicle_equilibrium(sim, vh);
+    place_as_recorded(sim, vh);
     sim.initialize();
     StaticOptions options;
     options.tolerance = 1e-9;
@@ -384,11 +410,14 @@ Record sedan_modes(Real scale)
 // --- Analyses ----------------------------------------------------------------
 
 /// The sports car's front left double wishbone swept from -0.05 to 0.05 m of
-/// travel; the perturbation moves the upper ball joint's hardpoint.
+/// travel; the perturbation moves the upper ball joint's hardpoint, scaling
+/// its offset from the wheel centre. Since task 8.1 the corner is where its
+/// hardpoints put it, its wheel centre 0.30 m up (0.25 m before).
 Record wishbone_sweep(Real scale)
 {
     VehicleTemplate tmpl = VehicleTemplate::SportsCar();
-    tmpl.front_axle.dwb.uca_outer_offset *= scale;
+    const Vec3 wc = tmpl.front_axle.wheel_centre;
+    tmpl.front_axle.dwb.uca_outer = wc + scale * (tmpl.front_axle.dwb.uca_outer - wc);
     System sys;
     auto [dwb, bump] = build_dwb_for_analysis(sys, tmpl, 0);
     (void)bump;

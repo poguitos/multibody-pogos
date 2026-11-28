@@ -58,8 +58,9 @@ TEST_CASE("Lap validation: bicycle model max a_y is in physical range",
     auto tmpl = VehicleTemplate::DefaultSedan();
     BicycleModelParams bp;
     bp.mass = tmpl.total_mass();
-    bp.front_axle_x = tmpl.front_axle_x;
-    bp.rear_axle_x  = tmpl.rear_axle_x;
+    // The axles ahead of and behind the chassis's centre of mass.
+    bp.front_axle_x = tmpl.front_axle.wheel_centre.x() - tmpl.chassis.com.x();
+    bp.rear_axle_x  = tmpl.chassis.com.x() - tmpl.rear_axle.wheel_centre.x();
     bp.tire_front = PacejkaTireParams::FromMagicFormula(tmpl.front_axle.tyre);
     bp.tire_rear  = PacejkaTireParams::FromMagicFormula(tmpl.rear_axle.tyre);
     BicycleModel bm(bp);

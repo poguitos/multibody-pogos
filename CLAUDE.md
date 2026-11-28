@@ -84,8 +84,14 @@ table of every subsystem's analytic check in `docs/validation.md`, the gaps
 closed in `tests/vehicle/test_subsystems.cpp`). Phase 7's gate on 27
 November 2026: the retrospective, the vehicles how-to guide
 (`docs/help/howto/vehicles.md`), version 0.8.0, CI green; `main`
-fast-forwarded to it and tagged `v0.8.0` with the author's go-ahead. Phase 8
-(the vehicle builder) is next, on a branch `phase-8` from `v0.8.0`. Conda environments for the project pin
+fast-forwarded to it and tagged `v0.8.0` with the author's go-ahead. Branch
+`phase-8` (the vehicle builder) starts from it with the nightly's mutation
+list mended (`main` fast-forwarded to that fix). Task 8.1, part 1 (D74, with
+the author's three answers): every point of a car in the vehicle frame (ISO
+8855 axes, the origin on the ground below the middle of the front axle; the
+chassis body's frame), left hardpoint tables mirrored unless a right one is
+given, `VehicleTemplate` reshaped in place; part 2, parameters by path, is
+next. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.
@@ -228,7 +234,7 @@ cloud machine are not comparable with the recorded ones.
    of what the phase delivered (H.6, examples run as tests), CI green.
    **Merging a phase into `main` and tagging needs the author's go-ahead,
    every time.**
-8. **Work on the phase's branch** (now `phase-7`); `main` stays green.
+8. **Work on the phase's branch** (now `phase-8`); `main` stays green.
    Commit and push each finished task; query the GitHub API sparingly.
 9. **Commit messages:** a summary line, then what was done and why, the test
    count, the records touched; written to a file and committed with

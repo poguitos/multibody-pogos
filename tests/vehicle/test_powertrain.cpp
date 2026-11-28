@@ -114,11 +114,10 @@ TEST_CASE("Powertrain: anti-squat equals its geometric value when the drive reac
         const CornerRig left = build_corner_rig(sys, t, 2);
         sys.model.gravity = Vec3::Zero();   // after the rig, which sets it
         // The right rear corner on the same chassis, and its own driver.
-        const Vec3 rw(-t.rear_axle_x, -t.rear_axle.half_track, 0.0);
         const CornerHandle right =
-            detail::build_linkage_corner(sys, left.chassis_body, rw, t.rear_axle, true, left.chassis_body, "R");
+            detail::build_linkage_corner(sys, left.chassis_body, t.rear_axle, true, left.chassis_body, "R");
         const std::size_t right_driver = sys.constraints.size();
-        sys.constraints.push_back(point_height_driver(right.upright_body, Vec3::Zero(), 2, 0.0));
+        sys.constraints.push_back(point_height_driver(right.upright_body, Vec3::Zero(), 2, t.rear_axle.centre(true).z()));
         const std::array<CornerHandle, 2> rear{left.corners[0], right};
 
         PowertrainParams p = direct_motor(0.0);

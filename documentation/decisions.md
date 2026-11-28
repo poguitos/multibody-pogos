@@ -84,6 +84,7 @@ and the journal entry of the work refers to them by number
 | D71 | The aerodynamic element's forces and moments from a map over ride heights, pitch, roll and yaw, in the chassis's axes, with wind; the constant model a one-node map | 27 Nov 2026 | In force, task 7.10 |
 | D72 | Mass properties: the chassis's own centre of mass and inertia tensor, lumped masses added to its body, and a roll-up of the built car; unsprung mass by virtual work, sprung mass by the lever rule along the road | 27 Nov 2026 | In force, task 7.11 |
 | D73 | Subsystem tests: a table of every Phase 7 subsystem's analytic check, and the gaps it showed closed (camber gain from the front-view instant centre, a five-link as a double wishbone, the brakes holding against the powertrain) | 27 Nov 2026 | In force, task 7.12 |
+| D74 | The vehicle data model: every point in the vehicle frame (ISO 8855, origin on the ground below the front axle), left tables mirrored unless a right one is given; VehicleTemplate reshaped in place; parameter sets as named overlays by path | 28 Nov 2026 | In force, task 8.1 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -3669,3 +3670,77 @@ and the journal entry of the work refers to them by number
     exp(-6.6) over the hold; the hold was lengthened to 4 s.
 - **Record.** Journal: Phase 7, subsystem tests; `docs/validation.md`,
   `docs/suspensions.md`, `tests/vehicle/test_subsystems.cpp`.
+
+## D74. The vehicle data model: every point in the vehicle frame, left tables mirrored unless a right one is given; VehicleTemplate reshaped in place; parameter sets as named overlays by path
+
+- **Context.** Task 8.1: "Data model. Subsystems, hardpoint tables in
+  vehicle axes (left side given, right side mirrored unless overridden),
+  parameter sets and adjustments. Adjustments given as the hardware sets
+  them: shims as design and setup stack thicknesses (camber, toe, pushrod)
+  that change link lengths (D51)." The template gave every hardpoint as an
+  offset from its wheel centre, each axle's place as a distance from the
+  chassis frame's origin (`front_axle_x`, `rear_axle_x`) and a half track,
+  and that origin lay between the axles at the wheel centres' height. The
+  author was asked three questions on 28 November 2026 and chose:
+  hardpoints absolute, in ISO 8855 axes, from an origin on the ground below
+  the middle of the front axle at the design ride height; `VehicleTemplate`
+  itself reshaped into the data model, its tests migrated now (rather than
+  a new specification above it); parameter sets as named overlays of
+  values addressed by path, stackable, the paths those of task 8.7.
+- **Decision** (part 1 of the task: the frame and the tables).
+  - **The vehicle frame** is the chassis body's frame. Every point of a
+    car is given in it: the hardpoint tables, each axle's `wheel_centre`
+    (its place and half its track), the chassis's centre of mass, the
+    lumped masses, the aerodynamic points, the rack's centre. The
+    wheelbase follows from the wheel centres.
+  - **Left tables, mirrored.** Each table holds a left corner's points; the
+    right corner's are their mirror images unless the axle gives a right
+    table (`dwb_right`, `mcpherson_right`, `five_link_right`,
+    `trailing_arm_right`, `wheel_centre_right`). A solid axle's one table
+    holds the whole axle, and an anti-roll bar's the left half of a bar
+    that is its own mirror image. Directions (an arm's axis) are mirrored
+    with the points; before, the right corner used the left's axis
+    unmirrored, which only an axis with a lateral part would notice.
+  - **Tables move.** `translated` moves a table, `AxleConfig::move_to` an
+    axle with all its tables, `VehicleTemplate::translate` a whole car. The
+    default tables are the old offsets placed at an example front wheel
+    centre, (0, 0.8, 0.30).
+  - **The presets are the same cars**, point for point: the sports car's
+    and the hatchback's wheel centres 0.30 m up; the sedan, of simple
+    corners only, keeps its springs' top mounts at its centre of mass's
+    height, 0.49 m up (an axle of simple corners only is placed by its
+    mounts, as before; task 8.4's setup procedure is where that placement
+    can go). Points the template left at the old origin (the aerodynamic
+    points, the rack's mass) default to the chassis's centre of mass, which
+    the presets put there.
+  - **The regression scenarios record the chassis at the old origin's
+    point** (each preset's centre of mass), and stand each car with that
+    point at world X = 0, where the references had it.
+- **Alternatives.**
+  - Hardpoints relative to each wheel centre, as before: easier to stretch
+    a car, but not how hardpoint tables are exchanged (the author's choice).
+  - A new specification above the template, resolved into it: less churn,
+    two data structures (the author chose one).
+  - Keeping the chassis frame's old origin as an internal frame, converting
+    at build time: no reference would have moved, but every point of a
+    built car would be in a frame no file names.
+- **Consequences.**
+  - The cars are the same: with every preset translated back so that the
+    frame's origin is at the old point (`VehicleTemplate::translate`), the
+    new code reproduces the old references bitwise for the sedan's four
+    scenarios and within 4.8e-5 of the tolerance for the sports car's and
+    the hatchback's.
+  - With the origin at the front axle the integrator's truncation error,
+    which depends on the point the chassis's coordinates follow, and the
+    statics' last iterate, differ: the vehicle scenarios moved by 1.9e-11
+    (sedan-drive) to 9.1e-9 (sedan-rough-road) of a channel's largest
+    value, and the 20 s slalom by 3.4e-8 in two tyre-deflection states.
+    Their references were written again. `wishbone-sweep`, whose corner was
+    placed 0.25 m up and is now where its hardpoints put it, moved by 0.05 m
+    in its height channel, at every point within 7e-17, and by 7e-14 in
+    the others.
+  - The corner helpers take the axle and the side; the rig holds each
+    wheel centre at its design height.
+  - Part 2 of the task: parameters by path (parameter sets, shims).
+- **Record.** Journal: Phase 8, the vehicle data model;
+  `docs/suspensions.md`, `docs/conventions.md`.

@@ -16,9 +16,6 @@ namespace mbd {
 
 namespace {
 
-/// A left corner's offset as it is on the given side.
-Vec3 side(const Vec3& offset, bool right) { return right ? detail::mirror_y(offset) : offset; }
-
 kernel::Marker at(BodyIndex body, const Vec3& point) { return kernel::Marker{body, Transform3::FromTranslation(point)}; }
 
 /// The mass one axle adds to the chassis's (TemplateVehicle::total_mass).
@@ -43,6 +40,19 @@ Real axle_mass_of(const AxleConfig& ax)
 
 } // namespace
 
+VehicleTemplate& VehicleTemplate::translate(const Vec3& d)
+{
+    front_axle.move_to(front_axle.wheel_centre + d);
+    rear_axle.move_to(rear_axle.wheel_centre + d);
+    chassis.com += d;
+    for (LumpedMass& l : chassis.lumped_masses) l.position += d;
+    for (std::optional<Vec3>* p : {&chassis.aero_cop, &chassis.aero_reference_point, &chassis.aero_front_point,
+                                   &chassis.aero_rear_point, &steering.rack_centre}) {
+        if (*p) **p += d;
+    }
+    return *this;
+}
+
 Real VehicleTemplate::total_mass() const
 {
     Real lumped = 0.0;
@@ -51,46 +61,224 @@ Real VehicleTemplate::total_mass() const
 }
 
 // ============================================================================
+// Hardpoint tables (task 8.1): moved, mirrored, resolved by side
+// ============================================================================
+
+DwbHardpoints DwbHardpoints::translated(const Vec3& d) const
+{
+    DwbHardpoints h = *this;
+    for (Vec3* v : {&h.lca_pivot, &h.lca_outer, &h.uca_pivot, &h.uca_outer, &h.tierod_inner, &h.tierod_outer,
+                    &h.spring_chassis, &h.spring_arm, &h.pushrod_arm, &h.rocker_pivot, &h.rocker_pushrod,
+                    &h.rocker_spring, &h.pushrod_spring_chassis}) {
+        *v += d;
+    }
+    return h;
+}
+
+DwbHardpoints DwbHardpoints::mirrored() const
+{
+    DwbHardpoints h = *this;
+    for (Vec3* v : {&h.lca_pivot, &h.lca_outer, &h.uca_pivot, &h.uca_outer, &h.tierod_inner, &h.tierod_outer,
+                    &h.arm_axis, &h.spring_chassis, &h.spring_arm, &h.pushrod_arm, &h.rocker_pivot, &h.rocker_axis,
+                    &h.rocker_pushrod, &h.rocker_spring, &h.pushrod_spring_chassis}) {
+        *v = mbd::mirrored(*v);
+    }
+    return h;
+}
+
+McPhersonHardpoints McPhersonHardpoints::translated(const Vec3& d) const
+{
+    McPhersonHardpoints h = *this;
+    for (Vec3* v : {&h.lca_pivot, &h.lca_outer, &h.strut_top, &h.strut_lower, &h.tierod_inner, &h.tierod_outer}) *v += d;
+    return h;
+}
+
+McPhersonHardpoints McPhersonHardpoints::mirrored() const
+{
+    McPhersonHardpoints h = *this;
+    for (Vec3* v : {&h.lca_pivot, &h.lca_outer, &h.strut_top, &h.strut_lower, &h.tierod_inner, &h.tierod_outer,
+                    &h.arm_axis}) {
+        *v = mbd::mirrored(*v);
+    }
+    return h;
+}
+
+FiveLinkHardpoints FiveLinkHardpoints::translated(const Vec3& d) const
+{
+    FiveLinkHardpoints h = *this;
+    for (std::size_t i = 0; i < 5; ++i) {
+        h.inner[i] += d;
+        h.outer[i] += d;
+    }
+    h.spring_chassis += d;
+    h.spring_upright += d;
+    return h;
+}
+
+FiveLinkHardpoints FiveLinkHardpoints::mirrored() const
+{
+    FiveLinkHardpoints h = *this;
+    for (std::size_t i = 0; i < 5; ++i) {
+        h.inner[i] = mbd::mirrored(h.inner[i]);
+        h.outer[i] = mbd::mirrored(h.outer[i]);
+    }
+    h.spring_chassis = mbd::mirrored(h.spring_chassis);
+    h.spring_upright = mbd::mirrored(h.spring_upright);
+    return h;
+}
+
+TrailingArmHardpoints TrailingArmHardpoints::translated(const Vec3& d) const
+{
+    TrailingArmHardpoints h = *this;
+    for (Vec3* v : {&h.pivot, &h.spring_chassis, &h.spring_arm}) *v += d;
+    return h;
+}
+
+TrailingArmHardpoints TrailingArmHardpoints::mirrored() const
+{
+    TrailingArmHardpoints h = *this;
+    for (Vec3* v : {&h.pivot, &h.axis, &h.spring_chassis, &h.spring_arm}) *v = mbd::mirrored(*v);
+    return h;
+}
+
+SolidAxleHardpoints SolidAxleHardpoints::translated(const Vec3& d) const
+{
+    SolidAxleHardpoints h = *this;
+    for (Vec3* v : {&h.lower_chassis, &h.lower_axle, &h.upper_chassis, &h.upper_axle, &h.panhard_chassis,
+                    &h.panhard_axle, &h.spring_chassis, &h.spring_axle}) {
+        *v += d;
+    }
+    return h;
+}
+
+AntiRollBarLinks AntiRollBarLinks::translated(const Vec3& d) const
+{
+    AntiRollBarLinks b = *this;
+    for (Vec3* v : {&b.bearing, &b.arm_end, &b.link_lower}) *v += d;
+    return b;
+}
+
+namespace {
+
+template <class Table>
+Table on_side(const Table& left, const std::optional<Table>& right_table, bool right)
+{
+    if (!right) return left;
+    return right_table ? *right_table : left.mirrored();
+}
+
+} // namespace
+
+Vec3 AxleConfig::centre(bool right) const
+{
+    if (!right) return wheel_centre;
+    return wheel_centre_right ? *wheel_centre_right : mbd::mirrored(wheel_centre);
+}
+
+DwbHardpoints AxleConfig::dwb_points(bool right) const { return on_side(dwb, dwb_right, right); }
+McPhersonHardpoints AxleConfig::mcpherson_points(bool right) const { return on_side(mcpherson, mcpherson_right, right); }
+FiveLinkHardpoints AxleConfig::five_link_points(bool right) const { return on_side(five_link, five_link_right, right); }
+TrailingArmHardpoints AxleConfig::trailing_arm_points(bool right) const
+{
+    return on_side(trailing_arm, trailing_arm_right, right);
+}
+
+AxleConfig& AxleConfig::move_to(const Vec3& wc)
+{
+    const Vec3 d = wc - wheel_centre;
+    wheel_centre = wc;
+    if (wheel_centre_right) *wheel_centre_right += d;
+    dwb = dwb.translated(d);
+    mcpherson = mcpherson.translated(d);
+    five_link = five_link.translated(d);
+    trailing_arm = trailing_arm.translated(d);
+    solid_axle = solid_axle.translated(d);
+    arb_links = arb_links.translated(d);
+    if (dwb_right) dwb_right = dwb_right->translated(d);
+    if (mcpherson_right) mcpherson_right = mcpherson_right->translated(d);
+    if (five_link_right) five_link_right = five_link_right->translated(d);
+    if (trailing_arm_right) trailing_arm_right = trailing_arm_right->translated(d);
+    return *this;
+}
+
+// ============================================================================
 // Hardpoints of a corner
 // ============================================================================
 
-MultilinkParams detail::make_five_link_params_for_corner(const Vec3& wc, const AxleConfig& ax, bool right)
+DoubleWishboneParams detail::make_dwb_params_for_corner(const AxleConfig& ax, bool right)
 {
+    const DwbHardpoints h = ax.dwb_points(right);
+    DoubleWishboneParams p;
+    p.wheel_center = ax.centre(right);
+    p.lca_pivot = h.lca_pivot;
+    p.lca_outer = h.lca_outer;
+    p.uca_pivot = h.uca_pivot;
+    p.uca_outer = h.uca_outer;
+    p.tierod_inner = h.tierod_inner;
+    p.tierod_outer = h.tierod_outer;
+    p.arm_axis = h.arm_axis;
+    p.arm_mass = ax.arm_mass;
+    p.upright_mass = ax.upright_mass;
+    return p;
+}
+
+McPhersonParams detail::make_mcpherson_params_for_corner(const AxleConfig& ax, bool right)
+{
+    const McPhersonHardpoints h = ax.mcpherson_points(right);
+    McPhersonParams p;
+    p.wheel_center = ax.centre(right);
+    p.lca_pivot = h.lca_pivot;
+    p.lca_outer = h.lca_outer;
+    p.strut_top_mount = h.strut_top;
+    p.strut_lower = h.strut_lower;
+    p.tierod_inner = h.tierod_inner;
+    p.tierod_outer = h.tierod_outer;
+    p.arm_axis = h.arm_axis;
+    p.arm_mass = ax.arm_mass;
+    p.upright_mass = ax.upright_mass;
+    return p;
+}
+
+MultilinkParams detail::make_five_link_params_for_corner(const AxleConfig& ax, bool right)
+{
+    const FiveLinkHardpoints h = ax.five_link_points(right);
     MultilinkParams p;
-    p.wheel_center = wc;
+    p.wheel_center = ax.centre(right);
     for (std::size_t i = 0; i < 5; ++i) {
-        p.inner[i] = wc + side(ax.five_link.inner_offset[i], right);
-        p.outer[i] = wc + side(ax.five_link.outer_offset[i], right);
+        p.inner[i] = h.inner[i];
+        p.outer[i] = h.outer[i];
     }
     p.upright_mass = ax.upright_mass;
     return p;
 }
 
-TrailingArmParams detail::make_trailing_arm_params_for_corner(const Vec3& wc, const AxleConfig& ax, bool right)
+TrailingArmParams detail::make_trailing_arm_params_for_corner(const AxleConfig& ax, bool right)
 {
+    const TrailingArmHardpoints h = ax.trailing_arm_points(right);
     TrailingArmParams p;
-    p.wheel_center = wc;
-    p.pivot = wc + side(ax.trailing_arm.pivot_offset, right);
-    p.axis = side(ax.trailing_arm.axis, right);   // the mirrored hinge line
+    p.wheel_center = ax.centre(right);
+    p.pivot = h.pivot;
+    p.axis = h.axis;   // the mirrored hinge line on the right
     p.arm_mass = ax.arm_mass;
     p.hub_mass = ax.upright_mass;
     return p;
 }
 
-SolidAxleParams detail::make_solid_axle_params(Real axle_x, const AxleConfig& ax)
+SolidAxleParams detail::make_solid_axle_params(const AxleConfig& ax)
 {
     const SolidAxleHardpoints& h = ax.solid_axle;
     SolidAxleParams p;
-    p.axle_center = Vec3(axle_x, 0.0, 0.0);
-    p.half_track = ax.half_track;
-    for (std::size_t s = 0; s < 2; ++s) {
-        p.lower_chassis[s] = p.axle_center + side(h.lower_chassis_offset, s == 1);
-        p.lower_axle[s] = p.axle_center + side(h.lower_axle_offset, s == 1);
-    }
-    p.upper_chassis = p.axle_center + h.upper_chassis_offset;
-    p.upper_axle = p.axle_center + h.upper_axle_offset;
-    p.panhard_chassis = p.axle_center + h.panhard_chassis_offset;
-    p.panhard_axle = p.axle_center + h.panhard_axle_offset;
+    // Its wheels are mirror images: its one table holds both sides.
+    p.axle_center = Vec3(ax.wheel_centre.x(), 0.0, ax.wheel_centre.z());
+    p.half_track = ax.wheel_centre.y();
+    p.lower_chassis[0] = h.lower_chassis;
+    p.lower_axle[0] = h.lower_axle;
+    p.lower_chassis[1] = mbd::mirrored(h.lower_chassis);
+    p.lower_axle[1] = mbd::mirrored(h.lower_axle);
+    p.upper_chassis = h.upper_chassis;
+    p.upper_axle = h.upper_axle;
+    p.panhard_chassis = h.panhard_chassis;
+    p.panhard_axle = h.panhard_axle;
     p.axle_mass = ax.axle_mass;
     return p;
 }
@@ -109,18 +297,19 @@ void check_layout(const AxleConfig& ax, const char* where)
 
 } // namespace
 
-CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis, const Vec3& wc, const AxleConfig& ax,
-                                          bool right, BodyIndex tierod_body, const std::string& name)
+CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis, const AxleConfig& ax, bool right,
+                                          BodyIndex tierod_body, const std::string& name)
 {
     using namespace kernel;
     check_layout(ax, "build_linkage_corner");
+    const Vec3 wc = ax.centre(right);
     CornerHandle ch;
     ch.type = ax.suspension_type;
     const char* lr = right ? "_R" : "_L";
     std::string wheel_name;
     switch (ax.suspension_type) {
         case SuspensionType::DoubleWishbone: {
-            const auto p = make_dwb_params_for_corner(wc, ax.dwb, right, ax.arm_mass, ax.upright_mass);
+            const auto p = make_dwb_params_for_corner(ax, right);
             const auto dwb = build_double_wishbone_corner_dynamic(sys, chassis, p, tierod_body);
             ch.lca_body = dwb.lca_body;
             ch.uca_body = dwb.uca_body;
@@ -128,21 +317,21 @@ CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis
             ch.tierod_constraint_idx = dwb.tierod_constraint_idx;
             ch.arb_link_body = dwb.lca_body;
             ch.arb_link_origin = p.lca_pivot;
-            const DwbHardpoints& h = ax.dwb;
+            const DwbHardpoints h = ax.dwb_points(right);
             if (ax.spring_layout == SpringLayout::CoilOver) {
                 // From the chassis to the lower arm, whose frame is at its pivot.
-                ch.spring_end1 = at(chassis, wc + side(h.spring_chassis_offset, right));
-                ch.spring_end2 = at(dwb.lca_body, wc + side(h.spring_arm_offset, right) - p.lca_pivot);
+                ch.spring_end1 = at(chassis, h.spring_chassis);
+                ch.spring_end2 = at(dwb.lca_body, h.spring_arm - p.lca_pivot);
             } else {
                 // The rocker on a hinge on the chassis, its frame at its pivot
                 // with the chassis's axes at the reference; the pushrod a
                 // distance from the lower arm to it; the unit from the rocker
                 // to the chassis.
-                const Vec3 pivot = wc + side(h.rocker_pivot_offset, right);
-                const Vec3 axis = side(h.rocker_axis, right);
-                const Vec3 rod_arm = wc + side(h.pushrod_arm_offset, right);
-                const Vec3 rod_rocker = wc + side(h.rocker_pushrod_offset, right);
-                const Vec3 unit_rocker = wc + side(h.rocker_spring_offset, right);
+                const Vec3 pivot = h.rocker_pivot;
+                const Vec3 axis = h.rocker_axis;
+                const Vec3 rod_arm = h.pushrod_arm;
+                const Vec3 rod_rocker = h.rocker_pushrod;
+                const Vec3 unit_rocker = h.rocker_spring;
                 MBD_THROW_IF(!(axis.norm() > 0.0), "MBD-V002: build_linkage_corner: the rocker's axis is zero");
                 const Mat3 R = detail::rotation_align_z_to(axis);
                 ch.rocker_body = sys.model.add_body(
@@ -152,14 +341,14 @@ CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis
                 sys.constraints.push_back(std::make_shared<Distance>(at(dwb.lca_body, rod_arm - p.lca_pivot),
                                                                     at(ch.rocker_body, rod_rocker - pivot),
                                                                     (rod_rocker - rod_arm).norm()));
-                ch.spring_end1 = at(chassis, wc + side(h.pushrod_spring_chassis_offset, right));
+                ch.spring_end1 = at(chassis, h.pushrod_spring_chassis);
                 ch.spring_end2 = at(ch.rocker_body, unit_rocker - pivot);
             }
             wheel_name = right ? "dwb_wheel_R" : "dwb_wheel_L";
             break;
         }
         case SuspensionType::McPherson: {
-            const auto p = make_mcpherson_params_for_corner(wc, ax.mcpherson, right, ax.arm_mass, ax.upright_mass);
+            const auto p = make_mcpherson_params_for_corner(ax, right);
             const auto mc = build_mcpherson_corner_dynamic(sys, chassis, p, tierod_body);
             ch.lca_body = mc.lca_body;
             ch.upright_body = mc.upright_body;
@@ -173,26 +362,30 @@ CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis
             break;
         }
         case SuspensionType::FiveLink: {
-            const auto p = make_five_link_params_for_corner(wc, ax, right);
+            const auto p = make_five_link_params_for_corner(ax, right);
             const auto ml = build_multilink_corner_dynamic(sys, chassis, p, tierod_body);
+            const FiveLinkHardpoints h = ax.five_link_points(right);
             ch.upright_body = ml.upright_body;
             ch.tierod_constraint_idx = ml.link_constraint_indices[4];
             ch.arb_link_body = ml.upright_body;
             ch.arb_link_origin = wc;
-            ch.spring_end1 = at(chassis, wc + side(ax.five_link.spring_chassis_offset, right));
-            ch.spring_end2 = at(ml.upright_body, side(ax.five_link.spring_upright_offset, right));
+            // The upright's frame is at the wheel centre with the chassis's axes.
+            ch.spring_end1 = at(chassis, h.spring_chassis);
+            ch.spring_end2 = at(ml.upright_body, h.spring_upright - wc);
             wheel_name = right ? "five_link_wheel_R" : "five_link_wheel_L";
             break;
         }
         case SuspensionType::TrailingArm: {
             MBD_THROW_IF(ax.is_steered, "MBD-V002: build_linkage_corner: a trailing arm cannot be steered");
-            const auto p = make_trailing_arm_params_for_corner(wc, ax, right);
+            const auto p = make_trailing_arm_params_for_corner(ax, right);
             const auto ta = build_trailing_arm_corner(sys, chassis, p);
+            const TrailingArmHardpoints h = ax.trailing_arm_points(right);
             ch.upright_body = ta.arm_body;
             ch.arb_link_body = ta.arm_body;
             ch.arb_link_origin = wc;
-            ch.spring_end1 = at(chassis, wc + side(ax.trailing_arm.spring_chassis_offset, right));
-            ch.spring_end2 = at(ta.arm_body, side(ax.trailing_arm.spring_arm_offset, right));
+            // The arm's frame is at the wheel centre with the chassis's axes.
+            ch.spring_end1 = at(chassis, h.spring_chassis);
+            ch.spring_end2 = at(ta.arm_body, h.spring_arm - wc);
             wheel_name = right ? "trailing_arm_wheel_R" : "trailing_arm_wheel_L";
             break;
         }
@@ -205,12 +398,12 @@ CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis
     return ch;
 }
 
-std::array<CornerHandle, 2> detail::build_solid_axle_corners(kernel::System& sys, BodyIndex chassis, Real axle_x,
+std::array<CornerHandle, 2> detail::build_solid_axle_corners(kernel::System& sys, BodyIndex chassis,
                                                              const AxleConfig& ax, const std::string& name)
 {
     MBD_THROW_IF(ax.is_steered, "MBD-V002: build_solid_axle_corners: a solid axle cannot be steered");
     check_layout(ax, "build_solid_axle_corners");
-    const SolidAxleParams p = make_solid_axle_params(axle_x, ax);
+    const SolidAxleParams p = make_solid_axle_params(ax);
     const SolidAxle a = build_solid_axle(sys, chassis, p);
     std::array<CornerHandle, 2> out;
     for (std::size_t s = 0; s < 2; ++s) {
@@ -223,21 +416,24 @@ std::array<CornerHandle, 2> detail::build_solid_axle_corners(kernel::System& sys
         c.wheel_center_in_upright = Vec3(0.0, right ? -p.half_track : p.half_track, 0.0);
         c.wheel_body = add_wheel(sys.model, a.axle_body, c.wheel_center_in_upright, ax.wheel_mass,
                                  ax.tyre_body().free_radius, name + (right ? "_wheel_R" : "_wheel_L"));
-        c.spring_end1 = at(chassis, p.axle_center + side(ax.solid_axle.spring_chassis_offset, right));
-        c.spring_end2 = at(a.axle_body, side(ax.solid_axle.spring_axle_offset, right));
+        // The axle's frame is at its centre with the chassis's axes.
+        const Vec3 spring_chassis = right ? mbd::mirrored(ax.solid_axle.spring_chassis) : ax.solid_axle.spring_chassis;
+        const Vec3 spring_axle = right ? mbd::mirrored(ax.solid_axle.spring_axle) : ax.solid_axle.spring_axle;
+        c.spring_end1 = at(chassis, spring_chassis);
+        c.spring_end2 = at(a.axle_body, spring_axle - p.axle_center);
     }
     return out;
 }
 
-void detail::build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis, const Vec3& left_wc,
-                                      const AxleConfig& ax, CornerHandle& corner, bool right)
+void detail::build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis, const AxleConfig& ax,
+                                      CornerHandle& corner, bool right)
 {
     using namespace kernel;
     const AntiRollBarLinks& b = ax.arb_links;
-    auto point = [&](const Vec3& offset) { return right ? mirror_y(left_wc + offset) : Vec3(left_wc + offset); };
-    const Vec3 bearing = point(b.bearing_offset);
-    const Vec3 arm_end = point(b.arm_end_offset);
-    const Vec3 lower = point(b.link_lower_offset);
+    auto point = [&](const Vec3& left) { return right ? mbd::mirrored(left) : left; };
+    const Vec3 bearing = point(b.bearing);
+    const Vec3 arm_end = point(b.arm_end);
+    const Vec3 lower = point(b.link_lower);
     // Both halves turn about +Y (the joint's Z onto it), so that the bar's
     // twist is the difference of their angles.
     const Mat3 R = rotation_align_z_to(Vec3::UnitY());
@@ -263,9 +459,6 @@ CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int
     MBD_THROW_IF(ax.suspension_type == SuspensionType::Simple,
                  "MBD-V002: build_corner_rig: corner " + std::to_string(corner_idx)
                      + " is a simple corner: it has no linkage");
-    const Real x = axle == 0 ? tmpl.front_axle_x : -tmpl.rear_axle_x;
-    const Vec3 left_wc(x, ax.half_track, 0.0);
-
     sys.model.gravity = iso_gravity();
     CornerRig rig;
     rig.chassis_body = sys.model.add_body(0, std::make_shared<FixedJointModel>(), Transform3::Identity(),
@@ -274,20 +467,21 @@ CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int
                                           "rig_chassis");
     std::vector<bool> right_side;
     if (ax.suspension_type == SuspensionType::SolidAxle) {
-        const auto both = detail::build_solid_axle_corners(sys, rig.chassis_body, x, ax, "rig_axle");
+        const auto both = detail::build_solid_axle_corners(sys, rig.chassis_body, ax, "rig_axle");
         rig.corners = {both[0], both[1]};
         right_side = {false, true};
     } else {
         const bool right = corner_idx % 2 == 1;
-        const Vec3 wc = right ? detail::mirror_y(left_wc) : left_wc;
-        rig.corners = {detail::build_linkage_corner(sys, rig.chassis_body, wc, ax, right, rig.chassis_body, "rig")};
+        rig.corners = {detail::build_linkage_corner(sys, rig.chassis_body, ax, right, rig.chassis_body, "rig")};
         right_side = {right};
     }
     for (std::size_t i = 0; i < rig.corners.size(); ++i) {
         CornerHandle& c = rig.corners[i];
-        if (ax.arb_links.enabled) detail::build_anti_roll_bar_half(sys, rig.chassis_body, left_wc, ax, c, right_side[i]);
+        if (ax.arb_links.enabled) detail::build_anti_roll_bar_half(sys, rig.chassis_body, ax, c, right_side[i]);
+        // The wheel centre held at its design height, plus the driver's t.
         rig.drivers.push_back(sys.constraints.size());
-        sys.constraints.push_back(point_height_driver(c.upright_body, c.wheel_center_in_upright, 2, 0.0));
+        sys.constraints.push_back(point_height_driver(c.upright_body, c.wheel_center_in_upright, 2,
+                                                      ax.centre(right_side[i]).z()));
     }
     return rig;
 }

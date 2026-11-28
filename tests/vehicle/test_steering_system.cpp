@@ -42,12 +42,12 @@ BodyIndex fixed_chassis(kernel::System& sys)
                               "chassis");
 }
 
-/// A constraint holding a body point's height (world Z) at zero.
-std::shared_ptr<kernel::ConstraintModel> hold_height(BodyIndex body)
+/// A constraint holding a body's origin's height (world Z) at z.
+std::shared_ptr<kernel::ConstraintModel> hold_height(BodyIndex body, Real z = 0.0)
 {
     return std::make_shared<kernel::Dot2>(kernel::Marker{0, Transform3::Identity()}, 2,
                                           kernel::Marker{body, Transform3::Identity()},
-                                          kernel::TimeFunction::constant(0.0));
+                                          kernel::TimeFunction::constant(z));
 }
 
 /// The steering system alone: a rack, its column and a spring of k_r on the
@@ -206,13 +206,12 @@ TEST_CASE("Steering: the rack moves as one piece, geared to the pinion, its rate
     kernel::System sys;
     const BodyIndex chassis = fixed_chassis(sys);
     const BodyIndex rack = detail::add_steering_rack(sys, chassis, nullptr, "rack");
-    const Vec3 left(t.front_axle_x, ax.half_track, 0.0);
-    std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, left, ax, false, rack, "L"),
-                                  detail::build_linkage_corner(sys, chassis, detail::mirror_y(left), ax, true, rack,
-                                                               "R")};
-    for (const CornerHandle& corner : c) sys.constraints.push_back(hold_height(corner.upright_body));
-    const Real per_rad = 0.5 * (detail::calibrate_rack(t, ax, left, false)
-                                + detail::calibrate_rack(t, ax, detail::mirror_y(left), true));
+    std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, rack, "L"),
+                                  detail::build_linkage_corner(sys, chassis, ax, true, rack, "R")};
+    for (const CornerHandle& corner : c) {
+        sys.constraints.push_back(hold_height(corner.upright_body, ax.wheel_centre.z()));
+    }
+    const Real per_rad = 0.5 * (detail::calibrate_rack(t, ax, false) + detail::calibrate_rack(t, ax, true));
     SteeringConfig config = t.steering;
     config.input = SteeringInput::WheelAngle;
     const SteeringColumn col = detail::add_steering_column(sys, chassis, rack, config,
@@ -311,10 +310,14 @@ TEST_CASE("Steering: Ackermann behaviour emerges from the steering arms' geometr
         VehicleTemplate t = VehicleTemplate::DefaultSedan();
         AxleConfig& ax = t.front_axle;
         ax.suspension_type = SuspensionType::DoubleWishbone;
-        ax.dwb.lca_outer_offset = Vec3(0.0, -0.09, -0.10);
-        ax.dwb.uca_outer_offset = Vec3(0.0, -0.09, 0.10);
-        ax.dwb.tierod_outer_offset = Vec3(cs.arm.x(), -0.09 + cs.arm.y(), -0.05);
-        ax.dwb.tierod_inner_offset = Vec3(cs.arm.x(), -0.42, -0.05);
+        // The planar geometry above: the left wheel centre at (x_f, ht, 0)
+        // with the rear axle x_f - x_r behind (only that difference enters).
+        const Vec3 wc(x_f, ht, 0.0);
+        ax.move_to(wc);
+        ax.dwb.lca_outer = wc + Vec3(0.0, -0.09, -0.10);
+        ax.dwb.uca_outer = wc + Vec3(0.0, -0.09, 0.10);
+        ax.dwb.tierod_outer = wc + Vec3(cs.arm.x(), -0.09 + cs.arm.y(), -0.05);
+        ax.dwb.tierod_inner = wc + Vec3(cs.arm.x(), -0.42, -0.05);
 
         kernel::System sys;
         const BodyIndex chassis = fixed_chassis(sys);
@@ -322,10 +325,8 @@ TEST_CASE("Steering: Ackermann behaviour emerges from the steering arms' geometr
         command->follow(kernel::TimeFunction([](Real tt) { return tt; }, [](Real) { return 1.0; },
                                              [](Real) { return 0.0; }));
         const BodyIndex rack = detail::add_steering_rack(sys, chassis, command, "rack");
-        const Vec3 left(x_f, ht, 0.0);
-        std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, left, ax, false, rack, "L"),
-                                      detail::build_linkage_corner(sys, chassis, detail::mirror_y(left), ax, true,
-                                                                   rack, "R")};
+        std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, rack, "L"),
+                                      detail::build_linkage_corner(sys, chassis, ax, true, rack, "R")};
         for (const CornerHandle& corner : c) sys.constraints.push_back(hold_height(corner.upright_body));
         Kinematics k(sys);
         // Each side's kingpin, arm and rack end in the plane.

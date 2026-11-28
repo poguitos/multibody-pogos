@@ -56,23 +56,26 @@ Real max_abs(const Mat3& A) { return A.cwiseAbs().maxCoeff(); }
 // computed here from the inputs alone, part by part.
 TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
 {
+    // In the vehicle frame (task 8.1): the front wheel centres at X = 0, 0.30
+    // m up, the rear 2.7 m behind; the masses placed from O, a point 1.2 m
+    // behind the front axle at the wheel centres' height.
+    const Vec3 O(-1.2, 0.0, 0.30);
     VehicleTemplate t = VehicleTemplate::DefaultSedan();
     t.name = "mass_test";
-    t.front_axle_x = 1.2;
-    t.rear_axle_x = 1.5;
+    t.front_axle.move_to(Vec3(0.0, 0.8, 0.30));
+    t.rear_axle.move_to(Vec3(-2.7, 0.76, 0.30));
     t.rear_axle.suspension_type = SuspensionType::TrailingArm;
-    t.rear_axle.half_track = 0.76;
     t.chassis.mass = 1250.0;
-    t.chassis.com = Vec3(0.08, 0.012, 0.21);
+    t.chassis.com = O + Vec3(0.08, 0.012, 0.21);
     Mat3 J_chassis;
     J_chassis << 520.0, 3.0, -60.0,
                  3.0, 2100.0, -2.0,
                  -60.0, -2.0, 2300.0;
     t.chassis.inertia = J_chassis;
     t.chassis.lumped_masses = {
-        {"driver", 75.0, Vec3(0.05, 0.37, 0.12), Mat3(Vec3(4.0, 4.5, 1.2).asDiagonal())},
-        {"fuel", 45.0, Vec3(-1.05, 0.0, -0.05), Mat3::Zero()},
-        {"payload", 60.0, Vec3(-1.75, -0.10, 0.05), Mat3::Zero()},
+        {"driver", 75.0, O + Vec3(0.05, 0.37, 0.12), Mat3(Vec3(4.0, 4.5, 1.2).asDiagonal())},
+        {"fuel", 45.0, O + Vec3(-1.05, 0.0, -0.05), Mat3::Zero()},
+        {"payload", 60.0, O + Vec3(-1.75, -0.10, 0.05), Mat3::Zero()},
     };
 
     kernel::System sys;
@@ -85,22 +88,22 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
     INFO(text.str());
 
     // --- The parts, from the inputs. At the design position every wheel
-    // centre is at the chassis frame's Z = 0 (the front ones at their axle's
-    // X and half-track, the simple corners' sliders massless); each trailing
-    // arm is a rod of arm_mass from its pivot to its wheel centre with its
-    // hub, upright_mass, a sphere of lump_radius at the wheel centre
-    // (mbd/vehicle/suspension/mass.hpp); the wheels uniform discs.
-    const Real x_f = 1.2, x_r = -1.5, t_f = t.front_axle.half_track, t_r = 0.76;
+    // centre is at its axle's point, z_w = 0.30 m up (the simple corners'
+    // sliders massless); each trailing arm is a rod of arm_mass from its
+    // pivot to its wheel centre with its hub, upright_mass, a sphere of
+    // lump_radius at the wheel centre (mbd/vehicle/suspension/mass.hpp); the
+    // wheels uniform discs.
+    const Real x_f = 0.0, x_r = -2.7, z_w = 0.30, t_f = 0.8, t_r = 0.76;
     const Real R_f = t.front_axle.tyre_body().free_radius, R_r = t.rear_axle.tyre_body().free_radius;
     const Real m_wf = t.front_axle.wheel_mass, m_wr = t.rear_axle.wheel_mass;
     const Real m_arm = t.rear_axle.arm_mass, m_hub = t.rear_axle.upright_mass;
     std::vector<Part> parts{{1250.0, t.chassis.com, J_chassis}};
     for (const LumpedMass& l : t.chassis.lumped_masses) parts.push_back({l.mass, l.position, l.inertia});
-    for (const Real y : {t_f, -t_f}) parts.push_back({m_wf, Vec3(x_f, y, 0.0), disc(m_wf, R_f)});
+    for (const Real y : {t_f, -t_f}) parts.push_back({m_wf, Vec3(x_f, y, z_w), disc(m_wf, R_f)});
     for (const Real side : {1.0, -1.0}) {
-        const Vec3 wc(x_r, side * t_r, 0.0);
-        const Vec3 o = t.rear_axle.trailing_arm.pivot_offset;
-        const Vec3 pivot = wc + Vec3(o.x(), side * o.y(), o.z());
+        const Vec3 wc(x_r, side * t_r, z_w);
+        const Vec3 o = t.rear_axle.trailing_arm.pivot;   // the left's; the right's its mirror image
+        const Vec3 pivot(o.x(), side * o.y(), o.z());
         parts.push_back({m_wr, wc, disc(m_wr, R_r)});
         parts.push_back({m_arm, 0.5 * (pivot + wc), rod(m_arm, pivot, wc, rod_radius)});
         parts.push_back({m_hub, wc, 0.4 * m_hub * lump_radius * lump_radius * Mat3::Identity()});
@@ -147,15 +150,16 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
     // --- Where the car stands. Each axle's load at rest per wheel, W_a, is
     // half its share of the weight by the lever rule between the wheel
     // centres; its tyres are at their loaded radius r_a = R_a - W_a / k_a; the
-    // chassis is pitched by theta, sin(theta) = (r_r - r_f) / (x_f - x_r), its
-    // origin at h = r_f + x_f sin(theta) (set_vehicle_equilibrium). A point
-    // p of the chassis frame is then at world X = p_x cos(theta) + p_z
-    // sin(theta), Z = h - p_x sin(theta) + p_z cos(theta).
+    // chassis is pitched by theta, sin(theta) = (r_r - r_f) / (x_f - x_r) (the
+    // wheel centres at one height), its origin at h = r_f + x_f sin(theta) -
+    // z_w cos(theta) (set_vehicle_equilibrium). A point p of the chassis frame
+    // is then at world X = p_x cos(theta) + p_z sin(theta), Z = h - p_x
+    // sin(theta) + p_z cos(theta).
     const Real m_front = M * (cg.x() - x_r) / (x_f - x_r);
     const Real r_f = R_f - 0.5 * g_accel * m_front / t.front_axle.tyre_body().vertical_stiffness;
     const Real r_r = R_r - 0.5 * g_accel * (M - m_front) / t.rear_axle.tyre_body().vertical_stiffness;
     const Real s = (r_r - r_f) / (x_f - x_r), co = std::sqrt(1.0 - s * s);
-    const Real h = r_f + x_f * s;
+    const Real h = r_f + x_f * s - z_w * co;
     // The height of the centre of mass above the flat road: its world Z.
     const Real cg_height = h - cg.x() * s + cg.z() * co;
     INFO("height of the centre of mass: difference " << r.cg_height - cg_height << " m; pitch " << std::asin(s)
@@ -165,8 +169,8 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
     // The contacts: below each wheel centre, on the road, in the vertical
     // wheel plane; in the chassis frame, r_a along the pitched vertical
     // (sin(theta), 0, -cos(theta)) from the centre.
-    const std::array<Vec3, 4> centre{{Vec3(x_f, t_f, 0.0), Vec3(x_f, -t_f, 0.0), Vec3(x_r, t_r, 0.0),
-                                      Vec3(x_r, -t_r, 0.0)}};
+    const std::array<Vec3, 4> centre{{Vec3(x_f, t_f, z_w), Vec3(x_f, -t_f, z_w), Vec3(x_r, t_r, z_w),
+                                      Vec3(x_r, -t_r, z_w)}};
     for (std::size_t c = 0; c < 4; ++c) {
         const Real ra = c < 2 ? r_f : r_r;
         const Vec3 expected = centre[c] + ra * Vec3(s, 0.0, -co);
@@ -176,17 +180,17 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
 
     // --- The sprung mass at each corner, by the lever rule along the road
     // (world X and Y here): the sprung weight acts at the car's first moment
-    // less each unsprung mass's at its contact (at world X = x_a cos(theta),
-    // Y = its side's half-track); its share between the axles, then side to
-    // side.
+    // less each unsprung mass's at its contact (below its wheel centre, at
+    // world X = x_a cos(theta) + z_w sin(theta), Y = its side's half-track);
+    // its share between the axles, then side to side.
     const Real m_s = M - (unsprung[0] + unsprung[1] + unsprung[2] + unsprung[3]);
     CHECK(std::abs(r.sprung_mass - m_s) < 1e-9);
     Real Sx = M * (cg.x() * co + cg.z() * s), Sy = M * cg.y();
     for (std::size_t c = 0; c < 4; ++c) {
-        Sx -= unsprung[c] * centre[c].x() * co;
+        Sx -= unsprung[c] * (centre[c].x() * co + z_w * s);
         Sy -= unsprung[c] * centre[c].y();
     }
-    const Real X_f = x_f * co, X_r = x_r * co;
+    const Real X_f = x_f * co + z_w * s, X_r = x_r * co + z_w * s;
     const Real front = m_s * (Sx / m_s - X_r) / (X_f - X_r);
     const std::array<Real, 4> sprung{{front * (Sy / m_s + t_f) / (2.0 * t_f),
                                       front * (t_f - Sy / m_s) / (2.0 * t_f),
@@ -197,7 +201,7 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
         INFO("corner " << c << ": sprung, difference " << r.sprung[c] - sprung[c] << " kg");
         CHECK(std::abs(r.sprung[c] - sprung[c]) < 1e-9);
         total += r.corner_mass(static_cast<int>(c));
-        moment_x += r.corner_mass(static_cast<int>(c)) * centre[c].x() * co;
+        moment_x += r.corner_mass(static_cast<int>(c)) * (centre[c].x() * co + z_w * s);
         moment_y += r.corner_mass(static_cast<int>(c)) * centre[c].y();
     }
     // The corners' masses carry the whole car: their sum is its mass, and
@@ -289,27 +293,27 @@ TEST_CASE("Mass properties: a double wishbone's unsprung mass from positions", "
 
 TEST_CASE("Mass properties: the chassis body", "[mass]")
 {
-    // Without a centre of mass, inertia or lumped masses, the chassis is the
-    // solid box it was before task 7.11, bitwise.
+    // Without an inertia or lumped masses, the chassis is the solid box it was
+    // before task 7.11, bitwise, about its centre of mass.
     const ChassisConfig plain;
     const RigidBodyInertia a = chassis_inertia(plain);
     const RigidBodyInertia b = RigidBodyInertia::from_solid_box(plain.mass, plain.half_extents);
     CHECK(a.mass == b.mass);
-    CHECK(a.com_B == b.com_B);
+    CHECK(a.com_B == plain.com);
     CHECK(a.I_com_B == b.I_com_B);
 
     // A point mass on the chassis: the combined centre of mass and inertia by
-    // hand. 1400 kg at the origin (the box) and 100 kg at (2, 0, 0): the
-    // centre of mass at 200 / 1500 = 0.1333 m; about Y, the box's
+    // hand. 1400 kg at the box's centre and 100 kg 2 m ahead of it: the centre
+    // of mass 200 / 1500 = 0.1333 m ahead; about Y, the box's
     // 1400 (1.5^2 + 0.3^2) / 3 = 1092 kg m^2 plus 1400 x 0.1333^2 and
     // 100 x 1.8667^2 (the masses' distances from the new centre).
     ChassisConfig loaded = plain;
-    loaded.lumped_masses = {{"ballast", 100.0, Vec3(2.0, 0.0, 0.0), Mat3::Zero()}};
+    loaded.lumped_masses = {{"ballast", 100.0, plain.com + Vec3(2.0, 0.0, 0.0), Mat3::Zero()}};
     const RigidBodyInertia c = chassis_inertia(loaded);
     const Real x = 200.0 / 1500.0;
     const Real Iyy = 1400.0 * (1.5 * 1.5 + 0.3 * 0.3) / 3.0 + 1400.0 * x * x + 100.0 * (2.0 - x) * (2.0 - x);
     CHECK(c.mass == 1500.0);
-    CHECK(std::abs(c.com_B.x() - x) < 1e-15);
+    CHECK(std::abs(c.com_B.x() - (plain.com.x() + x)) < 1e-14);   // sums near 1.35 m: rounding of 2e-16
     CHECK(std::abs(c.I_com_B(1, 1) - Iyy) < 1e-10);
 
     // Refused: a tensor that is not symmetric, one with a negative principal

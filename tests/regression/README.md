@@ -32,7 +32,9 @@ November; the vehicle scenarios again on 25 November, after task 7.3 gave the
 wheels spin joints, and after task 7.4 gave them the Magic Formula tyre with
 its lag; in brackets, the values before 7.4; the sports car and the
 hatchback again on 26 November, after task 7.6 set their springs to hold
-them at rest where they start, in brackets the values before):
+them at rest where they start, in brackets the values before; every scenario
+again on 28 November, after task 8.1 moved the chassis frame's origin, with
+no change in the digits shown but for `sedan-modes`):
 
 | Scenario | 1e-12 change, over the tolerance | 1e-6 change, over the tolerance |
 |---|---|---|
@@ -42,7 +44,7 @@ them at rest where they start, in brackets the values before):
 | hmmwv-joints | 6.0e-5 | 60 |
 | hmmwv-bushings | 2.4e-4 | 60 |
 | sedan-drive | 9.9e-4 (9.9e-4; 1.0e-3 before task 7.3) | 992 (996) |
-| sedan-modes | 1.0e-2 (1.4e-2; 1.0e-2 before task 7.3; 5.1e-3 before the mirror of task 7.1) | 67 (30) |
+| sedan-modes | 7.7e-3 (1.0e-2 before task 8.1; 1.4e-2; 1.0e-2 before task 7.3; 5.1e-3 before the mirror of task 7.1) | 67 (30) |
 | sports-car-turn | 1.1e-2 (4.6e-4) | 10800 (463) |
 | hatchback-brake | 3.1e-3 (4.1e-4) | 3110 (407) |
 | sedan-rough-road | 6.1e-4 (6.1e-4) | 610 (611) |

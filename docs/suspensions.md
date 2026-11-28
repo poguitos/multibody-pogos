@@ -22,10 +22,17 @@ was checked, and what it leaves out.
 
 ## The architectures
 
-`AxleConfig::suspension_type` chooses one per axle. Every hardpoint is given
-for the axle's left corner, relative to its wheel centre (a solid axle's to
-the axle's centre), in ISO 8855 axes; the right corner is its mirror image.
-At the design position every wheel centre is at the chassis frame's Z = 0.
+`AxleConfig::suspension_type` chooses one per axle. Every hardpoint is a
+point of the vehicle frame (task 8.1, D74: ISO 8855 axes, the origin on the
+ground below the middle of the front axle at the design ride height). Each
+axle's tables hold its left corner's points, its `wheel_centre` among them,
+and the right corner's are their mirror images unless the axle is given a
+right table (`dwb_right`, `mcpherson_right`, `five_link_right`,
+`trailing_arm_right`, `wheel_centre_right`). A solid axle's one table holds
+the whole axle, and an anti-roll bar's the left half of a bar that is its own
+mirror image. At the design position every wheel centre is at its axle's
+point. `AxleConfig::move_to` moves an axle with all its tables; the default
+tables are an example corner at (0, 0.8, 0.30).
 
 | Type | Bodies and joints | Loop equations | Freedoms (and the wheel's spin) |
 |---|---|---|---|

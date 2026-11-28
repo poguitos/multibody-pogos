@@ -33,7 +33,7 @@ LapVehicle make_lap_vehicle(const VehicleTemplate& tmpl)
     lv.wheelbase = tmpl.wheelbase();
 
     // --- Track (use front; rear is similar) ---
-    lv.track = 2.0 * tmpl.front_axle.half_track;
+    lv.track = 2.0 * tmpl.front_axle.wheel_centre.y();
 
     // --- Friction coefficient: use front-axle Pacejka peak coefficients ---
     // The PacejkaTireParams structure has nested lateral/longitudinal sections.

@@ -63,19 +63,22 @@ VehicleTemplate VehicleTemplate::DefaultSedan()
     VehicleTemplate t;
     t.name = "default_sedan";
 
+    // Simple corners only: each axle's point is its springs' top mounts, at
+    // the chassis's centre of mass's height (as before task 8.1), 0.49 m up:
+    // the tyre's loaded radius, about 0.295 m, and the front spring's length
+    // at rest, about 0.197 m, so that the frame's origin is near the ground.
     t.chassis.mass = 1400.0;
-    t.front_axle_x = 1.35;
-    t.rear_axle_x  = 1.35;
+    t.chassis.com = Vec3(-1.35, 0.0, 0.49);
+    t.front_axle.move_to(Vec3(0.0, 0.8, 0.49));
+    t.rear_axle.move_to(Vec3(-2.7, 0.8, 0.49));
 
     t.front_axle.suspension_type = SuspensionType::Simple;
     t.front_axle.is_steered = true;
-    t.front_axle.half_track = 0.8;
     t.front_axle.k_spring   = 25000.0;
     t.front_axle.c_damper   = 2000.0;
 
     t.rear_axle.suspension_type = SuspensionType::Simple;
     t.rear_axle.is_steered = false;
-    t.rear_axle.half_track = 0.8;
     t.rear_axle.k_spring   = 22000.0;
     t.rear_axle.c_damper   = 1800.0;
 
@@ -92,19 +95,20 @@ VehicleTemplate VehicleTemplate::SportsCar()
     t.chassis.mass = 1200.0;
     t.chassis.half_extents = Vec3(1.4, 0.75, 0.25);
 
-    t.front_axle_x = 1.25;
-    t.rear_axle_x  = 1.45;
+    // The wheel centres 0.30 m up, the front axle 1.25 m ahead of the
+    // chassis's centre of mass and the rear 1.45 m behind it.
+    t.chassis.com = Vec3(-1.25, 0.0, 0.30);
+    t.front_axle.move_to(Vec3(0.0, 0.78, 0.30));
+    t.rear_axle.move_to(Vec3(-2.7, 0.78, 0.30));
 
     t.front_axle.suspension_type = SuspensionType::DoubleWishbone;
     t.front_axle.is_steered = true;
-    t.front_axle.half_track = 0.78;
     t.front_axle.k_spring   = 35000.0;
     t.front_axle.c_damper   = 2500.0;
     t.front_axle.wheel_mass = 35.0;
 
     t.rear_axle.suspension_type = SuspensionType::DoubleWishbone;
     t.rear_axle.is_steered = false;
-    t.rear_axle.half_track = 0.78;
     t.rear_axle.k_spring   = 40000.0;
     t.rear_axle.c_damper   = 2800.0;
     t.rear_axle.wheel_mass = 35.0;
@@ -123,18 +127,19 @@ VehicleTemplate VehicleTemplate::FWDHatchback()
     t.chassis.mass = 1100.0;
     t.chassis.half_extents = Vec3(1.2, 0.72, 0.28);
 
-    t.front_axle_x = 1.0;
-    t.rear_axle_x  = 1.5;
+    // The wheel centres 0.30 m up, the front axle 1.0 m ahead of the
+    // chassis's centre of mass and the rear 1.5 m behind it.
+    t.chassis.com = Vec3(-1.0, 0.0, 0.30);
+    t.front_axle.move_to(Vec3(0.0, 0.76, 0.30));
+    t.rear_axle.move_to(Vec3(-2.5, 0.74, 0.30));
 
     t.front_axle.suspension_type = SuspensionType::McPherson;
     t.front_axle.is_steered = true;
-    t.front_axle.half_track = 0.76;
     t.front_axle.k_spring   = 22000.0;
     t.front_axle.c_damper   = 1800.0;
 
     t.rear_axle.suspension_type = SuspensionType::Simple;
     t.rear_axle.is_steered = false;
-    t.rear_axle.half_track = 0.74;
     t.rear_axle.k_spring   = 20000.0;
     t.rear_axle.c_damper   = 1600.0;
 
@@ -159,7 +164,7 @@ void VehicleHandle::set_steering(Real delta)
             if (ch.type == SuspensionType::Simple) {
                 Real angle = 0.0;
                 if (!straight && ax.is_steered) {
-                    const Real ht = ax.half_track;
+                    const Real ht = ax.wheel_centre.y();
                     angle = (side == 0) ? std::atan(L / (R - ht)) : std::atan(L / (R + ht));
                 }
                 if (ch.tire) ch.tire->steer_angle = angle;
@@ -253,13 +258,15 @@ AerodynamicForce* VehicleHandle::install_aerodynamics(kernel::System& sys)
     AeroParams p;
     p.CdA = tmpl.chassis.CdA;
     p.ClA = tmpl.chassis.ClA;
-    p.cop_offset_chassis = tmpl.chassis.aero_cop_offset;
+    // The points not given are the chassis's centre of mass (task 8.1).
+    const Vec3& com = tmpl.chassis.com;
+    p.cop_offset_chassis = tmpl.chassis.aero_cop.value_or(com);
     p.h_ref = tmpl.chassis.aero_h_ref;
     p.dClA_dh = tmpl.chassis.aero_dClA_dh;
     p.map = tmpl.chassis.aero_map;
-    p.reference_point = tmpl.chassis.aero_reference_point;
-    p.front_point = tmpl.chassis.aero_front_point;
-    p.rear_point = tmpl.chassis.aero_rear_point;
+    p.reference_point = tmpl.chassis.aero_reference_point.value_or(com);
+    p.front_point = tmpl.chassis.aero_front_point.value_or(com);
+    p.rear_point = tmpl.chassis.aero_rear_point.value_or(com);
     p.ground_normal_W = ground_up(sys.model.gravity);
 
     auto aero = std::make_shared<AerodynamicForce>(chassis_body, p);
@@ -304,61 +311,22 @@ CornerHandle detail::build_simple_corner(
     return ch;
 }
 
-DoubleWishboneParams detail::make_dwb_params_for_corner(
-    const Vec3& wheel_center_chassis,
-    const DwbHardpoints& hp,
-    bool is_right_side,
-    Real arm_mass,
-    Real upright_mass)
-{
-    auto offset = [&](const Vec3& v) -> Vec3 {
-        Vec3 world = wheel_center_chassis + (is_right_side ? mirror_y(v) : v);
-        return world;
-    };
+namespace {
 
-    DoubleWishboneParams p;
-    p.wheel_center   = wheel_center_chassis;
-    p.lca_pivot      = offset(hp.lca_pivot_offset);
-    p.lca_outer      = offset(hp.lca_outer_offset);
-    p.uca_pivot      = offset(hp.uca_pivot_offset);
-    p.uca_outer      = offset(hp.uca_outer_offset);
-    p.tierod_inner   = offset(hp.tierod_inner_offset);
-    p.tierod_outer   = offset(hp.tierod_outer_offset);
-    p.arm_axis       = hp.arm_axis;
-    p.arm_mass       = arm_mass;
-    p.upright_mass   = upright_mass;
-    return p;
+/// A steering rack's inertia in its frame (the chassis frame at zero travel):
+/// a bar of detail::steering_rack_mass along Y, its centre at `centre`.
+RigidBodyInertia rack_inertia(const Vec3& centre)
+{
+    RigidBodyInertia I = RigidBodyInertia::from_solid_box(detail::steering_rack_mass, Vec3(0.02, 0.4, 0.02));
+    I.com_B = centre;
+    return I;
 }
 
-McPhersonParams detail::make_mcpherson_params_for_corner(
-    const Vec3& wheel_center_chassis,
-    const McPhersonHardpoints& hp,
-    bool is_right_side,
-    Real arm_mass,
-    Real upright_mass)
-{
-    auto offset = [&](const Vec3& v) -> Vec3 {
-        Vec3 world = wheel_center_chassis + (is_right_side ? mirror_y(v) : v);
-        return world;
-    };
-
-    McPhersonParams p;
-    p.wheel_center   = wheel_center_chassis;
-    p.lca_pivot      = offset(hp.lca_pivot_offset);
-    p.lca_outer      = offset(hp.lca_outer_offset);
-    p.strut_top_mount = offset(hp.strut_top_offset);
-    p.strut_lower     = offset(hp.strut_lower_offset);
-    p.tierod_inner    = offset(hp.tierod_inner_offset);
-    p.tierod_outer    = offset(hp.tierod_outer_offset);
-    p.arm_axis        = hp.arm_axis;
-    p.arm_mass        = arm_mass;
-    p.upright_mass    = upright_mass;
-    return p;
-}
+} // namespace
 
 BodyIndex detail::add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
                                     const std::shared_ptr<SteeringRack>& rack,
-                                    const std::string& name)
+                                    const std::string& name, const Vec3& mass_centre)
 {
     // Rx(-pi/2) maps the joint's Z (the sliding axis) to the chassis's Y; the
     // same rotation on both sides keeps the rack's frame along the chassis's.
@@ -366,7 +334,7 @@ BodyIndex detail::add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
     const BodyIndex body = sys.model.add_body(
         chassis_body, std::make_shared<kernel::PrismaticJointModel>(),
         Transform3::FromRotation(R_rack), Transform3::FromRotation(R_rack),
-        RigidBodyInertia::from_solid_box(steering_rack_mass, Vec3(0.02, 0.4, 0.02)), name);
+        rack_inertia(mass_centre), name);
     if (rack) {
         sys.constraints.push_back(std::make_shared<kernel::JointDriver>(sys.model, body, follow(rack)));
     }
@@ -435,8 +403,7 @@ SteeringColumn detail::add_steering_column(kernel::System& sys, BodyIndex chassi
     return c;
 }
 
-Real detail::calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax,
-                            const Vec3& wheel_center_chassis, bool is_right)
+Real detail::calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax, bool is_right)
 {
     if (ax.suspension_type != SuspensionType::DoubleWishbone && ax.suspension_type != SuspensionType::McPherson
         && ax.suspension_type != SuspensionType::FiveLink) {
@@ -450,7 +417,7 @@ Real detail::calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax,
     auto rack = std::make_shared<SteeringRack>();
     const BodyIndex rack_body = add_steering_rack(calib, chassis, rack, "calib_rack");
     const BodyIndex upright =
-        build_linkage_corner(calib, chassis, wheel_center_chassis, ax, is_right, rack_body, "calib").upright_body;
+        build_linkage_corner(calib, chassis, ax, is_right, rack_body, "calib").upright_body;
 
     Kinematics k(calib);
     if (!k.solve(50, 1e-10)) return 0.0;
@@ -488,11 +455,13 @@ VehicleHandle build_vehicle(kernel::System& sys,
         if (ax.is_steered && ax.suspension_type != SuspensionType::Simple) {
             if (!(a == 0 && column)) vh.rack[a] = std::make_shared<SteeringRack>();
             vh.rack_body[a] = detail::add_steering_rack(sys, vh.chassis_body, vh.rack[a],
-                                                        a == 0 ? "rack_front" : "rack_rear");
+                                                        a == 0 ? "rack_front" : "rack_rear",
+                                                        tmpl.steering.rack_centre.value_or(tmpl.chassis.com));
         }
     }
 
-    // --- Corner positions in chassis frame ---
+    // --- Each corner's wheel centre in the vehicle frame (task 8.1): a
+    // simple corner's mount in a car of simple corners only ---
     struct CornerDef {
         Vec3 mount_pos;
         const AxleConfig& axle;
@@ -501,18 +470,17 @@ VehicleHandle build_vehicle(kernel::System& sys,
     };
 
     const std::array<CornerDef, 4> corner_defs = {{
-        {Vec3( tmpl.front_axle_x,  tmpl.front_axle.half_track, 0.0), tmpl.front_axle, false, "FL"},
-        {Vec3( tmpl.front_axle_x, -tmpl.front_axle.half_track, 0.0), tmpl.front_axle, true,  "FR"},
-        {Vec3(-tmpl.rear_axle_x,   tmpl.rear_axle.half_track,  0.0), tmpl.rear_axle,  false, "RL"},
-        {Vec3(-tmpl.rear_axle_x,  -tmpl.rear_axle.half_track,  0.0), tmpl.rear_axle,  true,  "RR"},
+        {tmpl.front_axle.centre(false), tmpl.front_axle, false, "FL"},
+        {tmpl.front_axle.centre(true),  tmpl.front_axle, true,  "FR"},
+        {tmpl.rear_axle.centre(false),  tmpl.rear_axle,  false, "RL"},
+        {tmpl.rear_axle.centre(true),   tmpl.rear_axle,  true,  "RR"},
     }};
 
     const bool linkage = tmpl.front_axle.suspension_type != SuspensionType::Simple
                       || tmpl.rear_axle.suspension_type != SuspensionType::Simple;
 
     // --- A car of simple corners only: as before task 7.6, each corner
-    // whole (slider, wheel, spring, tyre), its mount at the chassis frame's
-    // Z = 0.
+    // whole (slider, wheel, spring, tyre), its mount at its axle's point.
     if (!linkage) {
         for (int c = 0; c < 4; ++c) {
             const auto& cd = corner_defs[static_cast<std::size_t>(c)];
@@ -522,30 +490,28 @@ VehicleHandle build_vehicle(kernel::System& sys,
 
     // --- The linkage axles' mechanisms (task 7.6): a linkage corner's or a
     // solid axle's bodies, joints and constraints, and an anti-roll bar's
-    // halves on drop links; their wheel centres at the chassis frame's Z = 0
-    // at the design position.
+    // halves on drop links; their wheel centres at their axle's points at
+    // the design position.
     for (int a = 0; a < 2; ++a) {
         const AxleConfig& ax = *axles[static_cast<std::size_t>(a)];
         if (ax.suspension_type == SuspensionType::Simple) continue;
         const BodyIndex rack_body = vh.rack_body[static_cast<std::size_t>(a)];
         const BodyIndex tierod_body = rack_body > 0 ? rack_body : vh.chassis_body;
         if (ax.suspension_type == SuspensionType::SolidAxle) {
-            const Real x = a == 0 ? tmpl.front_axle_x : -tmpl.rear_axle_x;
-            const auto both = detail::build_solid_axle_corners(sys, vh.chassis_body, x, ax,
+            const auto both = detail::build_solid_axle_corners(sys, vh.chassis_body, ax,
                                                                a == 0 ? "front_axle" : "rear_axle");
             vh.corners[2 * a] = both[0];
             vh.corners[2 * a + 1] = both[1];
         } else {
             for (int s = 0; s < 2; ++s) {
                 const auto& cd = corner_defs[static_cast<std::size_t>(2 * a + s)];
-                vh.corners[2 * a + s] = detail::build_linkage_corner(sys, vh.chassis_body, cd.mount_pos, ax,
-                                                                     cd.is_right, tierod_body, cd.name);
+                vh.corners[2 * a + s] = detail::build_linkage_corner(sys, vh.chassis_body, ax, cd.is_right,
+                                                                     tierod_body, cd.name);
             }
         }
         if (ax.arb_links.enabled) {
             for (int s = 0; s < 2; ++s) {
-                detail::build_anti_roll_bar_half(sys, vh.chassis_body, corner_defs[static_cast<std::size_t>(2 * a)].mount_pos,
-                                                 ax, vh.corners[2 * a + s], s == 1);
+                detail::build_anti_roll_bar_half(sys, vh.chassis_body, ax, vh.corners[2 * a + s], s == 1);
             }
         }
     }
@@ -560,7 +526,7 @@ VehicleHandle build_vehicle(kernel::System& sys,
     {
         kernel::Data data(sys.model);
         kernel::forward_kinematics(sys.model, data, sys.model.neutral_configuration());
-        const Real x_f = tmpl.front_axle_x, x_r = -tmpl.rear_axle_x;
+        const Real x_f = tmpl.front_axle.wheel_centre.x(), x_r = tmpl.rear_axle.wheel_centre.x();
         Real mass = 0.0, moment = 0.0;
         for (int b = 1; b < sys.model.nbodies(); ++b) {
             const RigidBodyInertia& I = sys.model.inertia[static_cast<std::size_t>(b)];
@@ -656,7 +622,7 @@ VehicleHandle build_vehicle(kernel::System& sys,
         auto& corner = vh.corners[c];
         if (!corner.on_rack) continue;
         const auto& cd = corner_defs[static_cast<std::size_t>(c)];
-        corner.rack_per_rad = detail::calibrate_rack(tmpl, cd.axle, cd.mount_pos, cd.is_right);
+        corner.rack_per_rad = detail::calibrate_rack(tmpl, cd.axle, cd.is_right);
     }
 
     // --- The front axle's steering column (task 7.7): the pinion's ratio from
@@ -704,12 +670,15 @@ void legacy_vehicle_equilibrium(kernel::Simulator& sim, const VehicleHandle& vh)
     const Real wheel_z_rear_world =
         t.rear_axle.tyre_body().free_radius - W_rear_per / t.rear_axle.tyre_body().vertical_stiffness;
 
+    // The chassis frame's origin, unpitched, under each axle's mounts: the
+    // wheel centre's height, the spring's length under its load above it,
+    // less the mounts' height in the frame (the axle's point, task 8.1).
     auto chassis_height = [](const CornerHandle& corner, const AxleConfig& ax, Real wheel_z, Real W_per) {
         if (corner.type == SuspensionType::Simple) {
             const Real spring_compr = W_per / ax.k_spring;
-            return wheel_z + (ax.spring_rest_length - spring_compr);
+            return wheel_z + (ax.spring_rest_length - spring_compr) - ax.wheel_centre.z();
         }
-        return wheel_z;
+        return wheel_z - ax.wheel_centre.z();
     };
     const Real chassis_z_front = chassis_height(vh.corners[0], t.front_axle, wheel_z_front_world, W_front_per);
     const Real chassis_z_rear  = chassis_height(vh.corners[2], t.rear_axle, wheel_z_rear_world, W_rear_per);
@@ -718,11 +687,13 @@ void legacy_vehicle_equilibrium(kernel::Simulator& sim, const VehicleHandle& vh)
     // The free joint's coordinates start with the translation (x, y, z).
     sim.q(model.idx_q[vh.chassis_body] + 2) = chassis_z;
 
-    // Simple corners: the prismatic coordinate is the suspension travel.
+    // Simple corners: the prismatic coordinate is the suspension travel, from
+    // the mount down to the wheel centre.
     for (int c = 0; c < 4; ++c) {
         if (vh.corners[c].type != SuspensionType::Simple) continue;
         const Real wheel_z = (c < 2) ? wheel_z_front_world : wheel_z_rear_world;
-        sim.q(model.idx_q[vh.corners[c].upright_body]) = chassis_z - wheel_z;
+        const Real mount_z = (c < 2 ? t.front_axle : t.rear_axle).wheel_centre.z();
+        sim.q(model.idx_q[vh.corners[c].upright_body]) = chassis_z + mount_z - wheel_z;
     }
 
     sim.refresh();
@@ -744,19 +715,26 @@ void set_vehicle_equilibrium(kernel::Simulator& sim, const VehicleHandle& vh)
     sim.v.setZero();
 
     // Each axle's loaded radius. At the design position every wheel centre
-    // is at the chassis frame's Z = 0 (build_vehicle raised a mixed car's
-    // simple corners' mounts to put them there).
+    // is at its axle's point (build_vehicle raised a mixed car's simple
+    // corners' mounts to put them there).
     std::array<Real, 2> radius{};
     for (std::size_t a = 0; a < 2; ++a) {
         const TyreBody tyre = (a == 0 ? t.front_axle : t.rear_axle).tyre_body();
         radius[a] = tyre.free_radius - vh.design_tyre_load[a] / tyre.vertical_stiffness;
     }
     // The chassis's origin at height h, pitched by theta about Y: its point
-    // (x, y, 0) is at h - x sin(theta). Each axle's wheel centres must be at
-    // their loaded radius: h - x_a sin(theta) = radius_a.
-    const Real x_f = t.front_axle_x, x_r = -t.rear_axle_x;
-    const Real theta = std::asin((radius[1] - radius[0]) / (x_f - x_r));
-    const Real h = radius[0] + x_f * std::sin(theta);
+    // (x, y, z) is at h - x sin(theta) + z cos(theta). Each axle's wheel
+    // centres must be at their loaded radius: h - x_a sin(theta) + z_a
+    // cos(theta) = radius_a. The difference of the two, A sin(theta) - B
+    // cos(theta) = radius_r - radius_f with A = x_f - x_r, B = z_f - z_r,
+    // gives theta = atan2(B, A) + asin((radius_r - radius_f) / sqrt(A^2 +
+    // B^2)); with the wheel centres at one height, asin((radius_r -
+    // radius_f) / A), as before task 8.1.
+    const Real x_f = t.front_axle.wheel_centre.x(), x_r = t.rear_axle.wheel_centre.x();
+    const Real z_f = t.front_axle.wheel_centre.z(), z_r = t.rear_axle.wheel_centre.z();
+    const Real A = x_f - x_r, B = z_f - z_r;
+    const Real theta = std::atan2(B, A) + std::asin((radius[1] - radius[0]) / std::hypot(A, B));
+    const Real h = radius[0] + x_f * std::sin(theta) - z_f * std::cos(theta);
     const int cq = model.idx_q[static_cast<std::size_t>(vh.chassis_body)];
     sim.q(cq + 2) = h;
     // The free joint's quaternion (x, y, z, w): a turn by theta about Y.
@@ -780,13 +758,9 @@ std::pair<DoubleWishboneCorner, std::size_t> build_dwb_for_analysis(
 {
     const auto& ax = (corner_idx < 2) ? tmpl.front_axle : tmpl.rear_axle;
     const bool is_right = (corner_idx % 2 == 1);
-    const Real axle_x = (corner_idx < 2) ? tmpl.front_axle_x : -tmpl.rear_axle_x;
-    const Real track_y = is_right ? -ax.half_track : ax.half_track;
-
-    const Vec3 wheel_center(axle_x, track_y, 0.25);
-
-    auto p = detail::make_dwb_params_for_corner(
-        wheel_center, ax.dwb, is_right, ax.arm_mass, ax.upright_mass);
+    // In the vehicle frame (task 8.1; before it, the wheel centre was put at
+    // a height of 0.25 m).
+    auto p = detail::make_dwb_params_for_corner(ax, is_right);
 
     auto dwb = build_double_wishbone_corner(sys, p);
     return {dwb, dwb.bump_constraint_idx};
@@ -799,13 +773,7 @@ std::pair<McPhersonCorner, std::size_t> build_mcpherson_for_analysis(
 {
     const auto& ax = (corner_idx < 2) ? tmpl.front_axle : tmpl.rear_axle;
     const bool is_right = (corner_idx % 2 == 1);
-    const Real axle_x = (corner_idx < 2) ? tmpl.front_axle_x : -tmpl.rear_axle_x;
-    const Real track_y = is_right ? -ax.half_track : ax.half_track;
-
-    const Vec3 wheel_center(axle_x, track_y, 0.25);
-
-    auto p = detail::make_mcpherson_params_for_corner(
-        wheel_center, ax.mcpherson, is_right, ax.arm_mass, ax.upright_mass);
+    auto p = detail::make_mcpherson_params_for_corner(ax, is_right);
 
     auto mc = build_mcpherson_corner(sys, p);
     return {mc, mc.bump_constraint_idx};

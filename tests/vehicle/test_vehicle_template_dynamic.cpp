@@ -31,6 +31,14 @@ namespace
         return s.v_WB.dot(s.q_WB * mbd::Vec3::UnitX());
     }
 
+    /// The height of the chassis's centre of mass (ISO Z): since task 8.1 the
+    /// chassis frame's origin is at the front axle on the ground.
+    mbd::Real chassis_height(const mbd::kernel::Simulator& sim, const mbd::VehicleHandle& vh)
+    {
+        const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
+        return (s.p_WB + s.q_WB * vh.tmpl.chassis.com).z();
+    }
+
     mbd::Real total_tire_load(mbd::kernel::Simulator& sim, const mbd::VehicleHandle& vh)
     {
         sim.acceleration(sim.q, sim.v, sim.time);   // applies the force elements
@@ -213,8 +221,8 @@ TEST_CASE("Dynamic template: all-DWB vehicle settles under gravity",
 
     // Chassis should be at roughly the expected height
     // The exact height depends on the DWB geometry, but should be around 0.25-0.30 m
-    REQUIRE(sim.q(2) > 0.20);   // the chassis height, ISO Z
-    REQUIRE(sim.q(2) < 0.60);
+    REQUIRE(chassis_height(sim, vh) > 0.20);
+    REQUIRE(chassis_height(sim, vh) < 0.60);
 
     // Velocities should be small (settled)
     for (int i = 0; i < sys.model.nv; ++i) {
@@ -300,8 +308,8 @@ TEST_CASE("Dynamic template: all-DWB vehicle drives forward",
     REQUIRE(forward_speed(sim, vh) > 1.0);
 
     // Chassis should still be near ground
-    REQUIRE(sim.q(2) > 0.15);
-    REQUIRE(sim.q(2) < 0.60);
+    REQUIRE(chassis_height(sim, vh) > 0.15);
+    REQUIRE(chassis_height(sim, vh) < 0.60);
 }
 
 // ============================================================================

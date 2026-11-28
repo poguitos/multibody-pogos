@@ -25,7 +25,7 @@ car (double wishbones) carries a 75 kg driver beside its centre line:
 <!-- example: vehicle-build -->
 ```cpp
 VehicleTemplate t = VehicleTemplate::SportsCar();
-t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-0.3, 0.37, 0.15), Mat3::Zero()}};
+t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-1.55, 0.37, 0.45), Mat3::Zero()}};   // in the vehicle frame
 System sys;
 VehicleHandle car = build_vehicle(sys, t);
 Simulator sim(sys);

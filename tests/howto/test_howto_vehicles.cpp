@@ -58,7 +58,7 @@ TEST_CASE("How-to vehicles: a car from its template, with a driver, and its mass
     // Allowed 1e-12 m (the sums' rounding) and 1e-9 kg.
     // [example: vehicle-build]
     VehicleTemplate t = VehicleTemplate::SportsCar();
-    t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-0.3, 0.37, 0.15), Mat3::Zero()}};
+    t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-1.55, 0.37, 0.45), Mat3::Zero()}};   // in the vehicle frame
     System sys;
     VehicleHandle car = build_vehicle(sys, t);
     Simulator sim(sys);
@@ -95,9 +95,9 @@ TEST_CASE("How-to vehicles: a corner alone, and its camber gain", "[howto]")
     const Real camber_gain = body_state(data, rig.corners[0].upright_body).w_WB.x();   // [rad/m]
     // [end example]
     const DwbHardpoints& h = t.front_axle.dwb;
-    const Vec3 W(t.front_axle_x, t.front_axle.half_track, 0.0);
-    const Vec3 a = W + h.lca_pivot_offset, b = W + h.lca_outer_offset;
-    const Vec3 c = W + h.uca_pivot_offset, d = W + h.uca_outer_offset;
+    const Vec3 W = t.front_axle.wheel_centre;
+    const Vec3 a = h.lca_pivot, b = h.lca_outer;
+    const Vec3 c = h.uca_pivot, d = h.uca_outer;
     Eigen::Matrix2d A;
     A << b.y() - a.y(), -(d.y() - c.y()),
          b.z() - a.z(), -(d.z() - c.z());
