@@ -67,10 +67,13 @@ MUTATIONS = [
      "    forces[static_cast<std::size_t>(body2_)].f_W += F2;",
      "    forces[static_cast<std::size_t>(body2_)].f_W += 0.99 * F2;",
      "a spring-damper's force on its second body 1 % short (action and reaction unequal)"),
-    ("src/forces/pacejka.cpp",
-     "    const Real D  = mu * Fz;",
-     "    const Real D  = 1.02 * mu * Fz;",
-     "the tyres' peak force 2 % higher"),
+    # Since task 7.4 every vehicle's tyre is the Magic Formula (D64); the
+    # simple Pacejka formula of src/forces/pacejka.cpp is left to the lap and
+    # bicycle models, which no scenario runs.
+    ("src/forces/magic_formula.cpp",
+     "        const Real Dy = l.muy * Fz;",
+     "        const Real Dy = 1.02 * l.muy * Fz;",
+     "the Magic Formula's side-force peak 2 % higher"),
 ]
 
 

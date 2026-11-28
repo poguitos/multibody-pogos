@@ -123,3 +123,16 @@ multibody-0.8.0). The tasks' own commits were green before it: 7.11
 (`f20e6f7`, run 45966571409) and 7.12 (`ec307ec`, run 45968980130). With
 the author's go-ahead on 27 November 2026, `main` was fast-forwarded to
 `3262d6a` and tagged `v0.8.0` (annotated).
+
+After the merge: CI on `main` passed all seven jobs (run 45975696113). The
+first nightly on `main` since `v0.7.0` (run 46000544943, 27 November)
+failed: its long suite passed, but its mutation job found mutation 9 stale.
+That mutation raised the simple Pacejka formula's peak in
+`src/forces/pacejka.cpp`, a line task 7.4 had removed when every vehicle's
+tyre became the Magic Formula; the nightly runs only from `main`, so the
+list went stale unseen through the phase. On `phase-8` the mutation now
+raises the Magic Formula's side-force peak by 2 % (`Dy`,
+`src/forces/magic_formula.cpp`), and the regression scenarios catch it
+(run alone on the laptop with `--only 9`). The lesson is the phase's own:
+a check that runs only from `main` should also run when the list it reads
+changes, or when a phase changes what it mutates.
