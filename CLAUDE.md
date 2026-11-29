@@ -120,7 +120,10 @@ invented; a parameter added to the template is moved by
 a reason is listed, and whose count of parameters is then changed). Task
 8.7 is done (D83: cars from Python, `car[path]`, `ParameterVector`,
 `python/src/bind_vehicle.cpp`, `docs/python.md`; SciPy in `mbd-python`). An
-open question for the author is in D83 (the tyre's power balance). Conda environments for the project pin
+open question for the author is in D83 (the tyre's power balance). Phase 8's
+gate on 29 November 2026: the retrospective, the cars how-to guide
+(`docs/help/howto/cars.md`), version 0.9.0; the merge into `main` and the tag
+`v0.9.0` wait for the author's go-ahead. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

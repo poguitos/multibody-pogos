@@ -781,7 +781,25 @@ kernel::StaticReport Vehicle::settle(kernel::Simulator& sim) const
         const Still still(*this);
         kernel::StaticOptions o;
         o.tolerance = 1e-8;
-        r = kernel::static_equilibrium(sim, o);
+        if (column.wheel_body > 0 && spec.steering.input == SteeringInput::WheelTorque) {
+            // A rack that nothing drives is held where it is, as on a setup
+            // pad: on slip plates a car whose sides differ would turn its
+            // wheels. (Its column is free, and unwinds.)
+            kernel::System held = sim.system;
+            const Real travel = sim.q(sim.system.model.idx_q[static_cast<std::size_t>(rack_body[0])]);
+            held.constraints.push_back(std::make_shared<kernel::JointDriver>(held.model, rack_body[0],
+                                                                             kernel::TimeFunction::constant(travel)));
+            kernel::Simulator pad(held);
+            pad.q = sim.q;
+            pad.v.setZero();
+            pad.time = sim.time;
+            pad.refresh();
+            r = kernel::static_equilibrium(pad, o);
+            sim.q = pad.q;
+            sim.v.setZero();
+        } else {
+            r = kernel::static_equilibrium(sim, o);
+        }
     }
     MBD_THROW_IF(!r.converged, "MBD-V013: Vehicle::settle: the car does not settle:\n" + r.summary(sim.system.model));
     reset_states(sim);

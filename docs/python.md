@@ -46,7 +46,7 @@ spdlog.
    An environment like `mbd-try` is made with
 
    ```bat
-   conda create -n mbd-try -c conda-forge python=3.14 numpy matplotlib ipykernel pytest pandas pyarrow rerun-sdk "libblas=*=*openblas"
+   conda create -n mbd-try -c conda-forge python=3.14 numpy scipy matplotlib ipykernel pytest pandas pyarrow rerun-sdk "libblas=*=*openblas"
    conda activate mbd-try
    pip install rerun-notebook==0.43.0
    ```
@@ -97,7 +97,7 @@ spdlog.
    second with the laptop on battery. The last line says
 
    ```
-   Successfully installed multibody-0.8.0
+   Successfully installed multibody-0.9.0
    ```
 
    with NumPy added if the environment lacked it. The prompt then shows
@@ -114,13 +114,16 @@ spdlog.
    repository itself:
 
    ```
-   0.8.0 C:\dev\multibody\python\multibody\__init__.py
+   0.9.0 C:\dev\multibody\python\multibody\__init__.py
    ```
 
-   The second runs the package's tests and ends with `72 passed, 10
-   skipped` (13 s on 13 November 2026; the count grows with the package, the
-   time varies). The ten skipped are the parity tests, which need the
-   suite's own build.
+   The second runs the package's tests and ends with `122 passed, 16
+   skipped` (15 s on 29 November 2026; the count grows with the package, the
+   time varies). Skipped are the parity tests, which need the suite's own
+   build, and those of packages that the environment lacks (jsonschema; SciPy,
+   for the optimiser's examples and the notebook `car.ipynb`: `conda install -c
+   conda-forge scipy --freeze-installed` adds it to an environment made before
+   task 8.7).
 
 **Using it in VS Code:** choose the environment as the interpreter
 (Ctrl+Shift+P, "Python: Select Interpreter", then `mbd-try`; if it is not

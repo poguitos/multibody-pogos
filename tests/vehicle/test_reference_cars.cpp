@@ -174,6 +174,34 @@ TEST_CASE("Reference cars: the formula car is set up to its targets", "[vehicle]
     }
 }
 
+// A car that its driver steers by a torque stands at its setup too (it is set
+// up, as every car, with its steering clamped): settled, its rack is where it
+// was, to the projection's 1e-10 m, though the car's sides differ (on slip
+// plates, let go, it went to 1.65 mm). Its targets as solve_setup meets them.
+TEST_CASE("Reference cars: the sports car, steered by a torque, stands at its setup", "[vehicle][cars]")
+{
+    const VehicleTemplate t = reference_car("sports_car");
+    REQUIRE(t.steering.input == SteeringInput::WheelTorque);
+    kernel::System sys;
+    Vehicle car = build_vehicle(sys, solve_setup(t));
+    kernel::Simulator sim(sys);
+    car.connect(sim);
+    const std::size_t constraints = sys.constraints.size();
+    car.place(sim);
+    const SetupState s = measure_setup(sim, car);
+    const Real rack = sim.q(sys.model.idx_q[static_cast<std::size_t>(car.rack_body[0])]);
+    INFO("rack " << rack << " m; toe " << s.toe[0] << ", " << s.toe[1] << "; camber " << s.camber[0] << ", " << s.camber[1]);
+    CHECK(std::abs(rack) < 1e-9);
+    for (std::size_t side = 0; side < 2; ++side) {
+        CHECK_THAT(s.toe[side], WithinAbs(0.0005, 2e-6));
+        CHECK_THAT(s.camber[side], WithinAbs(-0.0262, 2e-6));
+    }
+    CHECK_THAT(s.cross_weight, WithinAbs(0.5, 2e-6));
+    CHECK(sys.constraints.size() == constraints);   // what held the rack is gone
+    sim.run(0.5, 5e-4);                             // and it runs on from there
+    CHECK(sim.q.allFinite());
+}
+
 // At walking pace a car turns about the point where its wheels' axles meet: its
 // yaw rate is V tan(delta) / L, delta the angle of the one front wheel of the
 // bicycle model, to which set_steering's is calibrated at the centre. Off it

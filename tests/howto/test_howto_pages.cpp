@@ -112,7 +112,7 @@ TEST_CASE("How-to guides: every example is quoted exactly from the test that run
         collect(file, "#", "python");
         ++python_files;
     }
-    REQUIRE(python_files == 1);   // python/tests/test_howto.py
+    REQUIRE(python_files == 2);   // python/tests/test_howto.py and test_howto_cars.py
     REQUIRE(!examples.empty());
 
     // The quotations in the guides.

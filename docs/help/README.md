@@ -59,6 +59,9 @@ code exactly:
   a driver put in it and its mass report read; a corner analysed alone;
   brakes, a powertrain and aerodynamics from a map, each checked against a
   hand calculation.
+- [Cars](howto/cars.md) (Phase 8): a car from its file, looked over and driven;
+  its parameters by path; its setup solved; a simpler model of it; saved; and
+  from Python, with an optimiser.
 
 By task, with the tests as further worked examples:
 

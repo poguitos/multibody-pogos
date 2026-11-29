@@ -61,6 +61,11 @@ there in C++.
   tests were all of rolling chassis. Settling leaves the drive and the brakes
   out now; the formula car stands whole as it stands without them, to the
   last bit.
+- **And with its wheels turning by themselves** (found at the gate, by the
+  how-to guide's example): the sports car is steered by a torque, its driver
+  sits on the left, and on the settling's slip plates its free rack moved by
+  1.65 mm: camber 1.5 mrad from its targets. The settling holds such a rack,
+  as the setup's solver does.
 - **Reading past a list's end.** `Vehicle::start` looked for its powertrain
   among a simulator's elements without asking if it was there. A second
   simulator of the same system, the obvious thing to make in Python, would have
