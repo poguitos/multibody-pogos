@@ -72,12 +72,12 @@ void geometry(const VehicleTemplate& spec, std::size_t c, CornerDiagnostics& out
             steering(h.tierod_inner, h.tierod_outer, h.lca_outer, h.uca_outer);
             if (ax.spring_layout == SpringLayout::CoilOver) {
                 link("spring unit", h.spring_chassis, h.spring_arm);
-                angle("spring to lower arm", h.spring_arm - h.spring_chassis, lever(h.spring_arm, h.lca_pivot, h.arm_axis));
+                angle("spring to lower arm", h.spring_arm - h.spring_chassis, lever(h.spring_arm, h.lca_pivot, h.lca_axis));
             } else {
                 link("pushrod", h.pushrod_arm, h.rocker_pushrod, shims.pushrod[s].change());
                 link("spring unit", h.rocker_spring, h.pushrod_spring_chassis);
                 const Vec3 rod = h.rocker_pushrod - h.pushrod_arm;
-                angle("pushrod to lower arm", rod, lever(h.pushrod_arm, h.lca_pivot, h.arm_axis));
+                angle("pushrod to lower arm", rod, lever(h.pushrod_arm, h.lca_pivot, h.lca_axis));
                 angle("pushrod to rocker", rod, lever(h.rocker_pushrod, h.rocker_pivot, h.rocker_axis));
                 angle("spring to rocker", h.pushrod_spring_chassis - h.rocker_spring,
                       lever(h.rocker_spring, h.rocker_pivot, h.rocker_axis));

@@ -1,0 +1,10 @@
+# multibody table, version 1
+# Invented: a racing damper. Bump is a negative rate.
+extension_rate [mm/s], force [N]
+-500, -2600
+-100, -900
+-25, -280
+0, 0
+25, 330
+100, 1100
+500, 3300

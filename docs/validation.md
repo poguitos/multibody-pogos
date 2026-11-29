@@ -302,6 +302,12 @@ integrator against Radau IIA at 1e-10:
 This is agreement between methods on one model, not a comparison with the
 paper's numbers, which it does not give.
 
+The same vehicle through the vehicle layer, from its file (`cars/hmmwv`, task
+8.6, D82; `tests/vehicle/test_reference_cars.cpp`): each axle's upright keeps
+the benchmark's five distances to 2e-15 m over 160 mm of travel, the masses
+are equal, the tyres' loads at rest agree within 0.0073 %, and the springs'
+free lengths, by virtual work here and by statics there, within 0.03 mm.
+
 ## 11. Change detection
 
 Task 5.5 (D49; `tests/regression/README.md`). Nine deterministic scenarios
@@ -374,4 +380,5 @@ python scripts\mutation_test.py --build "..." --test ... # the mutations (see th
 | 1 | 9 November 2026 | The end of Phase 5 (milestone M1): sections 1 to 12 |
 | 1.1 | 9 November 2026 | The nightly's first runs: A02's 40 loops measured on both platforms; contradicting constraints named from 48 starts (D50) |
 | 1.2 | 27 November 2026 | Phase 7's subsystems (tasks 7.1 to 7.12) in section 9, with the table of their analytic checks |
+| 1.3 | 29 November 2026 | Task 8.6: the HMMWV from its vehicle file against the benchmark (section 10) |
 | 1.2 | 25 November 2026 | Task 7.3: the wheel's precession and contact (section 9); change detection's figures after the wheels became bodies (section 11) |

@@ -1,0 +1,25 @@
+# multibody table, version 1
+# Project Chrono's HMMWV (BSD-3-Clause, CHRONO_LICENSE.txt), rear spring, as the benchmark has it
+# (tests/kernel/hmmwv.hpp). The builder sets its free length.
+compression [mm], force [N]
+-200, -711719.272
+-180, -531468.245
+-160, -385663.250
+-140, -270476.949
+-120, -182082.006
+-100, -116651.084
+-80, -70356.846
+-60, -39371.956
+-40, -19869.076
+-20, -8020.869
+0, 0
+20, 8020.869
+40, 19869.076
+60, 39371.956
+80, 70356.846
+100, 116651.084
+120, 182082.006
+140, 270476.949
+160, 385663.250
+180, 531468.245
+200, 711719.272

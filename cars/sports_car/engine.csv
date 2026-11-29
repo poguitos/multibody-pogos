@@ -1,0 +1,10 @@
+# multibody table, version 1
+# Invented: a three-litre engine without a turbocharger.
+speed [rpm], full_load [N m], drag [N m]
+0, 180, -18
+1000, 240, -22
+3000, 330, -32
+5000, 350, -42
+6500, 325, -52
+7500, 285, -60
+8500, 220, -68

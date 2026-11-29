@@ -123,3 +123,4 @@ work began, `YYYY-MM-DD_short-title.md`.
 | 29 Nov 2026 | [Phase 8: the builder, part 3](2026-11-29_phase-8-builder-fidelity.md) | 8.3 (part 3), D79 | see git log | At the time |
 | 29 Nov 2026 | [Phase 8: the setup procedure](2026-11-29_phase-8-setup.md) | 8.4, D80, D51 | see git log | At the time |
 | 29 Nov 2026 | [Phase 8: diagnostics](2026-11-29_phase-8-diagnostics.md) | 8.5, D81 | see git log | At the time |
+| 29 Nov 2026 | [Phase 8: reference cars](2026-11-29_phase-8-reference-cars.md) | 8.6, D82 | see git log | At the time |

@@ -1025,13 +1025,14 @@ no cycle <k> in the record`
   given a mass that is not positive. Its inertia comes from its mass and the
   points it joins.
 - **What to do:** give the part's mass in the `AxleConfig` (`arm_mass`,
-  `upright_mass`, `axle_mass`, `rocker_mass`, `arb_links.arm_mass`).
+  `upper_arm_mass`, `upright_mass`, `axle_mass`, `rocker_mass`, `arb_links.arm_mass`).
 
 ### MBD-V002
 
 `<builder>: a pushrod (SpringLayout::Pushrod) is for a double wishbone`, `a
 trailing arm cannot be steered`, `a solid axle cannot be steered`, `the
-rocker's axis is zero`, `the hinge axis must not be zero, nor the pivot on
+rocker's axis is zero`, `a solid axle's wheels are mirror images; it has no
+right wheel centre of its own (wheel_centre_right)`, `the hinge axis must not be zero, nor the pivot on
 the wheel centre`, `the half track must be > 0`, `a link has zero length`,
 or `corner <c> is a simple corner: it has no linkage`
 
@@ -1039,10 +1040,12 @@ or `corner <c> is a simple corner: it has no linkage`
   (task 7.6): a pushrod and rocker on anything but a double wishbone; a
   steered trailing arm or solid axle (their wheels have no steering axis
   here; steer the front axle, or use a double wishbone, McPherson or
-  five-link there); a geometry with a zero axis or link; or an analysis
+  five-link there); a right wheel centre of a solid axle's own (until task 8.6
+  it was half read: its height moved the design position, its place nothing);
+  a geometry with a zero axis or link; or an analysis
   (`build_corner_rig`) of a simple corner, which has no linkage.
 - **What to do:** correct the axle's `suspension_type`, `is_steered`,
-  `spring_layout` or hardpoints as the message says.
+  `spring_layout`, `wheel_centre_right` or hardpoints as the message says.
 
 ### MBD-V003
 
@@ -1182,7 +1185,7 @@ axle, whose wheels cannot be modelled as simple corners that move apart` /
 `simplified: the <front, rear> suspension's wheel rate is not positive` (or its
 unsprung mass is below its wheels') / `simplified: the <front, rear> axle has a
 right corner of its own, and simple corners are one another's mirror images` / `build_vehicle: the <front, rear> axle's
-anti-roll bar (k_arb) would act between a solid axle and itself; give it drop
+anti-roll bar (k_arb, c_arb) would act between a solid axle and itself; give it drop
 links (arb_links)` / `Vehicle::connect: the vehicle is connected to this
 simulator already` / `Vehicle::connect: the vehicle is connected to another
 simulator; build the car again for this one` / `Vehicle::set_throttle: the car

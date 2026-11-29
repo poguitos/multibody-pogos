@@ -43,12 +43,16 @@ tables are an example corner at (0, 0.8, 0.30).
 | `TrailingArm` | the arm on a hinge, carrying the hub | none | 1 |
 | `SolidAxle` | the axle, both wheels on it, on a free joint | two lower trailing links, a central upper link, a Panhard rod (4) | 2 for the axle: heave and roll |
 
+Each arm of a double wishbone turns about an axis of its own (`lca_axis`,
+`uca_axis`, task 8.6: until then both about one).
+
 A double wishbone, McPherson or five-link on a steered axle has its tie rod
 (toe link) on the axle's steering rack. A trailing arm or solid axle cannot
 be steered (MBD-V002).
 
 **Masses** (finding F9). Each arm is a uniform rod from its pivot to its
-outer joint, its centre of mass midway; each upright has its mass shared
+outer joint, its centre of mass midway (`arm_mass`; a double wishbone's upper
+one `upper_arm_mass` when given); each upright has its mass shared
 among the points it joins and its wheel centre, its centre of mass their
 centroid; a trailing arm is a rod with its hub at the wheel centre; a solid
 axle a rod between its wheel centres; a five-link's links have no mass of

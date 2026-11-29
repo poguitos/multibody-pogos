@@ -32,11 +32,13 @@ struct DoubleWishboneParams {
     // Wheel center
     Vec3 wheel_center{0.0, 0.78, 0.25};
 
-    // Arm pivot axis (typically along vehicle X for a planar front-view mechanism)
-    Vec3 arm_axis{Vec3::UnitX()};
+    // The arms' pivot axes (along vehicle X for a planar front-view mechanism)
+    Vec3 lca_axis{Vec3::UnitX()};
+    Vec3 uca_axis{Vec3::UnitX()};
 
     // Body masses (small; only needed for inertia construction, not kinematic analysis)
-    Real arm_mass{1.0};
+    Real lca_mass{1.0};
+    Real uca_mass{1.0};
     Real upright_mass{5.0};
 
     // Adjustments (task 8.4), from the points above [m].

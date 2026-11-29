@@ -386,7 +386,10 @@ The setup: a setup pad in equations, what is clamped, what slides, what is
 disconnected; why four corner weights are one number; installed coordinates
 and whose coordinates they are. *J: Phase 8, the setup procedure. D80.* What
 to tell a user about a car before it runs, and what to compare each number
-with. *J: Phase 8, diagnostics. D81.*
+with. *J: Phase 8, diagnostics. D81.* Reference cars that say they are
+invented; a test that a parameter is read, by moving it and asking the model;
+the car that steered the wrong way and the one line of geometry that said so.
+*J: Phase 8, reference cars. D82.*
 
 Already marked for vehicle analyses (9): the virtual kingpin, the steering
 axis of a five-link as the screw axis of a motion, decided by what is held,

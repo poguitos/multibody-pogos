@@ -14,6 +14,7 @@ agent (plan task H.7, decision D42). Read them before the first change.
 | The journal: an entry per task, its index, the template | `documentation/journal/` (`README.md`, `TEMPLATE.md`), raw measurements in `journal/data/` |
 | The book's outline and bibliography | `documentation/book/` |
 | How the program works | `docs/conventions.md`, `docs/kernel.md`, `docs/integrators.md`, `docs/performance.md`, `docs/hmmwv.md`, `docs/python.md`, `docs/model-files.md`, `docs/tyres.md`, `docs/suspensions.md`, `docs/powertrain.md`, `docs/brakes.md`, `docs/aerodynamics.md`, `docs/mass-properties.md`, `docs/vehicle-data.md`, `docs/vehicle-files.md`, `docs/setup.md` |
+| The reference cars, and what in them is invented | `cars/` (`README.md`) |
 | The Python interface: the package, its bindings, its tests, its packaging | `python/multibody/`, `python/src/`, `python/tests/` (D52), `pyproject.toml` (D53) |
 | What is validated, against what, and what is not | `docs/validation.md` |
 | Help: how-to guides, troubleshooting, the message catalogue | `docs/help/` |
@@ -112,8 +113,12 @@ corners and linear tyres derived from the full ones). Task 8.4 is done (D80,
 the author's answers: `docs/setup.md`, `mbd/vehicle/setup.hpp`, targets in
 the car, `solve_setup` on request, adjustments as lengths in the
 constraints). Task 8.5 is done (D81: `diagnose`,
-`mbd/vehicle/diagnostics.hpp`, warnings MBD-V014 to V017). Task 8.6,
-reference cars, is next. Conda environments for the project pin
+`mbd/vehicle/diagnostics.hpp`, warnings MBD-V014 to V017). Task 8.6 is
+done (D82: the reference cars in `cars/`, their README saying what is
+invented; a parameter added to the template is moved by
+`tests/vehicle/test_parameter_reach.cpp`, which fails until a car reaches it or
+a reason is listed, and whose count of parameters is then changed). Task
+8.7, the Python front end, is next. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

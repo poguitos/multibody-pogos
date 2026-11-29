@@ -446,9 +446,6 @@ std::array<VehicleCorner, 2> build_solid_axle_corners(kernel::System& sys, BodyI
 void build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis_body, const AxleConfig& ax,
                               VehicleCorner& corner, bool is_right_side);
 
-/// The mass of a steering rack [kg] (add_steering_rack).
-inline constexpr Real steering_rack_mass = 1.0;
-
 /// True when the axle's anti-roll bar acts through drop links: asked for,
 /// on a linkage (a simple corner has nothing for a drop link to meet).
 inline bool anti_roll_bar_on_links(const AxleConfig& ax)
@@ -503,12 +500,13 @@ Real design_spring_force(const CornerMotion& m, Real tyre_load, Real overturning
 void add_spring_unit(kernel::System& sys, const AxleConfig& ax, VehicleCorner& corner, Real design_force,
                      Real design_length, Real seat = 0.0);
 
-/// A steering rack: a light bar sliding along the chassis Y (lateral) axis,
-/// positive travel to the left, its frame the chassis frame at zero travel,
-/// driven by its command when `rack` is not null.
+/// A steering rack: a bar of `mass` [kg] sliding along the chassis Y (lateral)
+/// axis, positive travel to the left, its frame the chassis frame at zero
+/// travel, driven by its command when `rack` is not null.
 BodyIndex add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
                                    const std::shared_ptr<SteeringRack>& rack,
-                                   const std::string& name, const Vec3& mass_centre = Vec3::Zero());
+                                   const std::string& name, const Vec3& mass_centre = Vec3::Zero(),
+                                   Real mass = 1.0);
 
 /// A steering column on `chassis_body` for the rack `rack_body` (task 7.7):
 /// the pinion and the steering wheel, each on a hinge about the column's

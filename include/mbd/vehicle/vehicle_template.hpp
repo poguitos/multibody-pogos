@@ -65,9 +65,10 @@ inline const Vec3 example_wheel_centre{0.0, 0.8, 0.30};
 /// A point's (or a direction's) mirror image in the vehicle's X-Z plane.
 inline Vec3 mirrored(const Vec3& v) { return Vec3(v.x(), -v.y(), v.z()); }
 
-/// Double wishbone (left corner): the arms' pivots on their axis (both arms
-/// turn about arm_axis) and their outer ball joints, the tie rod's ends, and
-/// the spring unit's mounts, coil-over or pushrod and rocker.
+/// Double wishbone (left corner): a point of each arm's axis on the chassis
+/// with the axis's direction (each arm its own, task 8.6), the arms' outer ball
+/// joints, the tie rod's ends, and the spring unit's mounts, coil-over or
+/// pushrod and rocker.
 struct DwbHardpoints {
     Vec3 lca_pivot{0.0, 0.40, 0.25};
     Vec3 lca_outer{0.0, 0.72, 0.20};
@@ -75,7 +76,8 @@ struct DwbHardpoints {
     Vec3 uca_outer{0.0, 0.70, 0.40};
     Vec3 tierod_inner{0.10, 0.38, 0.27};
     Vec3 tierod_outer{0.10, 0.72, 0.25};
-    Vec3 arm_axis{Vec3::UnitX()};   ///< A direction
+    Vec3 lca_axis{Vec3::UnitX()};   ///< A direction
+    Vec3 uca_axis{Vec3::UnitX()};   ///< A direction
 
     // The coil-over (SpringLayout::CoilOver): from the chassis to the lower arm.
     Vec3 spring_chassis{0.0, 0.72, 0.50};
@@ -276,8 +278,8 @@ struct AxleConfig {
     Real top_mount_stiffness{0.0};
 
     // Anti-roll bar
-    Real k_arb{0.0};        ///< Roll stiffness [N/m]: the force at each wheel per unit difference of their travels. Zero = no ARB.
-    Real c_arb{0.0};        ///< Roll damping [Ns/m].
+    Real k_arb{0.0};        ///< Roll stiffness [N/m]: the force at each wheel per unit difference of their travels.
+    Real c_arb{0.0};        ///< Roll damping [Ns/m]. Both zero: no bar.
     /// Through drop links (enabled), the bar's torsional stiffness and
     /// damping are those that give k_arb and c_arb at the wheels at the
     /// design position; otherwise the bar is a force element between the
@@ -357,6 +359,7 @@ struct AxleConfig {
     // with it) has its mass among its joints and its wheel centre. A
     // five-link's links have none: their share belongs in the upright's.
     Real arm_mass{5.0};
+    std::optional<Real> upper_arm_mass;   ///< A double wishbone's upper arm's, when not arm_mass (task 8.6)
     Real upright_mass{15.0};
     Real axle_mass{60.0};     ///< A solid axle with its hubs, a rod between its wheel centres
     Real rocker_mass{1.5};    ///< A pushrod's rocker, among its three points
@@ -401,6 +404,8 @@ struct SteeringConfig {
     /// from the pinion up and back to the steering wheel.
     Vec3 column_axis{-0.906, 0.0, 0.423};
     Real stop_stiffness{1e6};        ///< The rack's stops [N/m]
+    /// A steering rack's mass, a bar 0.8 m long across the car [kg].
+    Real rack_mass{1.0};
     /// Where the rack's mass is, in the vehicle frame [m]; not given: the
     /// chassis's centre of mass, where the template has put it since task
     /// 7.6 (the rack's frame, and the tie rods' inner points on it, are the
@@ -455,9 +460,9 @@ struct ChassisConfig {
     /// A map of the forces and moments (task 7.10, mbd/forces/aerodynamics.hpp);
     /// when set it replaces the constant model above.
     std::shared_ptr<const AeroMap> aero_map;
-    /// The map's moments are about this point, and the front and rear ride
-    /// heights are those of these two (vehicle frame) [m]; each not given:
-    /// the chassis's centre of mass.
+    /// Where the air's velocity is taken, and what the map's moments are
+    /// about; the front and rear ride heights are those of the other two
+    /// (vehicle frame) [m]; each not given: the chassis's centre of mass.
     std::optional<Vec3> aero_reference_point;
     std::optional<Vec3> aero_front_point;
     std::optional<Vec3> aero_rear_point;

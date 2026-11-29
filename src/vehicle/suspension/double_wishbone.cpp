@@ -16,8 +16,8 @@ struct DwbInertias {
 
 DwbInertias dwb_inertias(const DoubleWishboneParams& p)
 {
-    return {rod_inertia(p.arm_mass, Vec3::Zero(), p.lca_outer - p.lca_pivot),
-            rod_inertia(p.arm_mass, Vec3::Zero(), p.uca_outer - p.uca_pivot),
+    return {rod_inertia(p.lca_mass, Vec3::Zero(), p.lca_outer - p.lca_pivot),
+            rod_inertia(p.uca_mass, Vec3::Zero(), p.uca_outer - p.uca_pivot),
             lumped_inertia(p.upright_mass, {p.lca_outer - p.wheel_center, p.uca_outer - p.wheel_center,
                                             p.tierod_outer - p.wheel_center, Vec3::Zero()})};
 }
@@ -57,18 +57,18 @@ DoubleWishboneCorner build_double_wishbone_corner(
     using namespace kernel;
     DoubleWishboneCorner dwb;
     dwb.params = p;
-    const Mat3 R_arm = detail::rotation_align_z_to(p.arm_axis);
+    const Mat3 R_lca = detail::rotation_align_z_to(p.lca_axis), R_uca = detail::rotation_align_z_to(p.uca_axis);
     const DwbInertias I = dwb_inertias(p);
     const auto revolute = std::make_shared<RevoluteJointModel>();
 
-    dwb.lca_body = sys.model.add_body(0, revolute, Transform3(R_arm, p.lca_pivot),
-                                      Transform3::FromRotation(R_arm), I.lca, "LCA");
+    dwb.lca_body = sys.model.add_body(0, revolute, Transform3(R_lca, p.lca_pivot),
+                                      Transform3::FromRotation(R_lca), I.lca, "LCA");
     dwb.upright_body = sys.model.add_body(
         dwb.lca_body, std::make_shared<SphericalJointModel>(),
         Transform3::FromTranslation(p.lca_outer - p.lca_pivot),
         Transform3::FromTranslation(p.lca_outer - p.wheel_center), I.upright, "upright");
-    dwb.uca_body = sys.model.add_body(0, revolute, Transform3(R_arm, p.uca_pivot),
-                                      Transform3::FromRotation(R_arm), I.uca, "UCA");
+    dwb.uca_body = sys.model.add_body(0, revolute, Transform3(R_uca, p.uca_pivot),
+                                      Transform3::FromRotation(R_uca), I.uca, "UCA");
     dwb.lca_joint_idx = dwb.lca_body;
     dwb.spherical_joint_idx = dwb.upright_body;
     dwb.uca_joint_idx = dwb.uca_body;
@@ -102,19 +102,19 @@ DoubleWishboneCorner build_double_wishbone_corner_dynamic(
     if (tierod_body < 0) tierod_body = chassis_body;
     DoubleWishboneCorner dwb;
     dwb.params = p;
-    const Mat3 R_arm = detail::rotation_align_z_to(p.arm_axis);
+    const Mat3 R_lca = detail::rotation_align_z_to(p.lca_axis), R_uca = detail::rotation_align_z_to(p.uca_axis);
     const DwbInertias I = dwb_inertias(p);
     const auto revolute = std::make_shared<RevoluteJointModel>();
 
     // Arm frames: origin at the pivot, axes of the chassis at the reference.
-    dwb.lca_body = sys.model.add_body(chassis_body, revolute, Transform3(R_arm, p.lca_pivot),
-                                      Transform3::FromRotation(R_arm), I.lca, "dyn_LCA");
+    dwb.lca_body = sys.model.add_body(chassis_body, revolute, Transform3(R_lca, p.lca_pivot),
+                                      Transform3::FromRotation(R_lca), I.lca, "dyn_LCA");
     dwb.upright_body = sys.model.add_body(
         dwb.lca_body, std::make_shared<SphericalJointModel>(),
         Transform3::FromTranslation(p.lca_outer - p.lca_pivot),
         Transform3::FromTranslation(p.lca_outer - p.wheel_center), I.upright, "dyn_upright");
-    dwb.uca_body = sys.model.add_body(chassis_body, revolute, Transform3(R_arm, p.uca_pivot),
-                                      Transform3::FromRotation(R_arm), I.uca, "dyn_UCA");
+    dwb.uca_body = sys.model.add_body(chassis_body, revolute, Transform3(R_uca, p.uca_pivot),
+                                      Transform3::FromRotation(R_uca), I.uca, "dyn_UCA");
     dwb.lca_joint_idx = dwb.lca_body;
     dwb.spherical_joint_idx = dwb.upright_body;
     dwb.uca_joint_idx = dwb.uca_body;

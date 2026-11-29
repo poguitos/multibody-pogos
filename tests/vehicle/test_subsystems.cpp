@@ -91,7 +91,8 @@ TEST_CASE("Subsystems: a double wishbone turns its upright about the front-view 
 {
     const VehicleTemplate t = VehicleTemplate::SportsCar();
     const DwbHardpoints& h = t.front_axle.dwb;
-    REQUIRE(h.arm_axis == Vec3::UnitX());
+    REQUIRE(h.lca_axis == Vec3::UnitX());
+    REQUIRE(h.uca_axis == Vec3::UnitX());
     const Vec3 W = t.front_axle.wheel_centre;
     const Vec3 lower_pivot = h.lca_pivot, lower_joint = h.lca_outer;
     const Vec3 upper_pivot = h.uca_pivot, upper_joint = h.uca_outer;

@@ -7,7 +7,7 @@ sets as files. This page describes the format, version 1.
 ```cpp
 #include "mbd/io/vehicle_file.hpp"
 
-mbd::VehicleTemplate car = mbd::io::load_vehicle("cars/example/car.json");
+mbd::VehicleTemplate car = mbd::io::load_vehicle("cars/sedan/sedan.json");
 mbd::io::save_vehicle(car, "car_copy.json");
 std::string text = mbd::io::vehicle_to_json(car);      // and vehicle_from_json(text, folder)
 ```
@@ -18,6 +18,7 @@ std::string text = mbd::io::vehicle_to_json(car);      // and vehicle_from_json(
 | Table files (curves, maps) | `mbd/io/table_file.hpp` |
 | The list of keys, units and ranges | `src/vehicle/vehicle_fields.cpp` |
 | The schema | `docs/schema/vehicle.schema.json` |
+| Whole cars | `cars/` (task 8.6, `cars/README.md`) |
 | An example, with every kind of file | `tests/vehicle/data/example_car/` |
 | Tests | `tests/vehicle/test_vehicle_files.cpp`, `python/tests/test_vehicle_schema.py` |
 
@@ -88,11 +89,14 @@ the builder's own messages (area V).
 - **Values that follow from others**: a right table or `wheel_centre_right`
   (the left's mirror image), the aerodynamic points and `rack_centre` (the
   chassis's centre of mass), `chassis.inertia` (the box's: then
-  `half_extents` is needed), a lumped mass's inertia (a point mass).
+  `half_extents` is needed), a lumped mass's inertia (a point mass),
+  `upper_arm_mass` (the lower arm's).
 - **What the car does not use**: the hardpoint tables of other suspensions;
   `spring_rest_length` on a linkage, `axle_mass` without a solid axle,
   `rocker_mass` and the rocker's points without a pushrod, the steering
-  column's numbers when the rack is driven; a clutch's with a converter;
+  column's numbers when the rack is driven, `rack_mass` without a steered
+  linkage; a clutch's with a converter, the shifting's when the driver shifts;
+  the simple drivetrain's engine inertia, which its engine does not have;
   `drivetrain` when the car has both a `powertrain` and a `brake_system`.
 - **Settings of the numerics**: `brake_system.lock_time`.
 

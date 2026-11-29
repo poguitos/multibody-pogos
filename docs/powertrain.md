@@ -90,5 +90,6 @@ All in `tests/vehicle/test_powertrain.cpp`, against closed forms:
   torque split, an approximation for four-wheel drive.
 - On a solid axle the half-shafts react on the axle; the propshaft's torque
   about the car's long axis (the axle's jacking in roll) is not applied.
-- The template's `Drivetrain` stays the vehicles' default; the powertrain
-  is connected by hand and is not in model files or Python.
+- A car without a `powertrain` in its specification has the simple
+  `Drivetrain`. The powertrain is in vehicle files (task 8.2), not in model
+  files or Python.

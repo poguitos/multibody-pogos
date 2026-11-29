@@ -39,7 +39,8 @@ std::vector<Member<DwbHardpoints>> dwb_members()
             {"uca_outer", "m", [](H& h) -> Vec3& { return h.uca_outer; }},
             {"tierod_inner", "m", [](H& h) -> Vec3& { return h.tierod_inner; }},
             {"tierod_outer", "m", [](H& h) -> Vec3& { return h.tierod_outer; }},
-            {"arm_axis", "1", [](H& h) -> Vec3& { return h.arm_axis; }},
+            {"lca_axis", "1", [](H& h) -> Vec3& { return h.lca_axis; }},
+            {"uca_axis", "1", [](H& h) -> Vec3& { return h.uca_axis; }},
             {"spring_chassis", "m", [](H& h) -> Vec3& { return h.spring_chassis; }, 1},
             {"spring_arm", "m", [](H& h) -> Vec3& { return h.spring_arm; }, 1},
             {"pushrod_arm", "m", [](H& h) -> Vec3& { return h.pushrod_arm; }, 2},
@@ -196,6 +197,16 @@ public:
                               [&p, fallback] { return ParameterValue(p ? *p : fallback()); },
                               [&p](const ParameterValue& v) { p = std::get<Vec3>(v); });
         f.given = [&p] { return p.has_value(); };
+        return f;
+    }
+    /// A number that may be left out: it reads as `fallback()` then.
+    VehicleField& optional_value(const std::string& path, std::optional<Real>& r, const char* unit, Range range,
+                                 std::function<Real()> fallback)
+    {
+        VehicleField& f = add({path, ParameterKind::Number, unit, {}, range, false},
+                              [&r, fallback] { return ParameterValue(r ? *r : fallback()); },
+                              [&r](const ParameterValue& v) { r = std::get<Real>(v); });
+        f.given = [&r] { return r.has_value(); };
         return f;
     }
     /// A number that may be left out: it reads as `fallback()` then, infinity
@@ -371,6 +382,7 @@ void add_axle(Lister& f, const std::string& a, AxleConfig& ax)
     f.number(a + ".arm_mass", ax.arm_mass, "kg", Range::NotNegative).needed = [dwb, strut, trailing] {
         return dwb() || strut() || trailing();
     };
+    f.optional_value(a + ".upper_arm_mass", ax.upper_arm_mass, "kg", Range::NotNegative, [&ax] { return ax.arm_mass; });
     f.number(a + ".upright_mass", ax.upright_mass, "kg", Range::NotNegative).needed = [simple, solid] {
         return !simple() && !solid();
     };
@@ -461,7 +473,7 @@ void add_powertrain(Lister& f, PowertrainParams& p)
     f.flag(a + ".automatic", p.automatic).needed = yes;
     f.number(a + ".shift_up_speed", p.shift_up_speed, "rad/s", Range::Positive).needed = automatic;
     f.number(a + ".shift_down_speed", p.shift_down_speed, "rad/s", Range::NotNegative).needed = automatic;
-    f.number(a + ".shift_time", p.shift_time, "s", Range::Positive).needed = yes;
+    f.number(a + ".shift_time", p.shift_time, "s", Range::Positive).needed = automatic;
     f.choice(a + ".layout", p.layout, drive_names).needed = yes;
     f.number(a + ".front_share", p.front_share, "1", Range::Fraction).needed = [&p] {
         return p.layout == DriveLayout::AWD;
@@ -638,6 +650,13 @@ VehicleFields detail::fields_of(VehicleTemplate& t)
     f.number("steering.pinion_inertia", s.pinion_inertia, "kg m^2", Range::Positive).needed = column;
     f.point("steering.column_axis", s.column_axis, "1").needed = column;
     f.number("steering.stop_stiffness", s.stop_stiffness, "N/m", Range::NotNegative).needed = column;
+    f.number("steering.rack_mass", s.rack_mass, "kg", Range::Positive).needed = [&t] {
+        bool rack = false;
+        for (const AxleConfig* ax : {&t.front_axle, &t.rear_axle}) {
+            rack = rack || (ax->is_steered && ax->suspension_type != SuspensionType::Simple);
+        }
+        return rack;
+    };
     f.optional_point("steering.rack_centre", s.rack_centre, com);
 
     // The simple drivetrain, unless the car has both systems that stand in
@@ -652,7 +671,9 @@ VehicleFields detail::fields_of(VehicleTemplate& t)
         simple;
     f.number("drivetrain.engine.redline_torque_fraction", d.engine.redline_torque_fraction, "1", Range::Fraction)
         .needed = simple;
-    f.number("drivetrain.engine.inertia", d.engine.inertia, "kg m^2", Range::NotNegative).needed = simple;
+    // Read by EngineMap::from only: the simple drivetrain's engine turns with
+    // the wheels, without an inertia of its own (D62).
+    f.number("drivetrain.engine.inertia", d.engine.inertia, "kg m^2", Range::NotNegative);
     f.out.lists.push_back("drivetrain.gearbox.ratios");
     for (std::size_t i = 0; i < d.gearbox.ratios.size(); ++i) {
         f.number("drivetrain.gearbox.ratios[" + std::to_string(i) + "]", d.gearbox.ratios[i], "1", Range::Positive)

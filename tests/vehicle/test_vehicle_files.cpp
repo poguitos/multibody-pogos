@@ -516,7 +516,7 @@ TEST_CASE("Vehicle files: what a car needs and its file does not give is refused
         // follow from others
         "chassis.half_extents", "chassis.inertia", "chassis.inertia.xy", "chassis.inertia.xz", "chassis.inertia.yz",
         "chassis.aero_cop", "chassis.aero_reference_point", "chassis.aero_front_point", "chassis.aero_rear_point",
-        "axle.wheel_centre_right", "axle.dwb_right", "axle.mcpherson_right", "axle.five_link_right",
+        "axle.wheel_centre_right", "axle.upper_arm_mass", "axle.dwb_right", "axle.mcpherson_right", "axle.five_link_right",
         "axle.trailing_arm_right", "steering.rack_centre",
         // not used by this car (double wishbones, a pushrod in front and a coil-over behind; powertrain and
         // brakes in place of the drivetrain; a converter, not a clutch)
@@ -802,16 +802,16 @@ TEST_CASE("Vehicle files: a car with its curves, map and tyres in files of their
     CHECK(alone.chassis.aero_map->at({0.09, 0.0, 0.0, 0.0, 0.1}) == m.at({0.09, 0.0, 0.0, 0.0, 0.1}));
 
     // It builds. Its mass, by hand: the chassis 1250 and the driver 75; the
-    // front axle's 2 (34 + 2 * 4 + 12) = 108 and its rack 1; the rear's 2 (34
-    // + 9 + 12) = 110: 1544 kg.
+    // front axle's 2 (34 + 2 * 4 + 12) = 108 and its rack 2.5; the rear's 2 (34
+    // + 9 + 12) = 110: 1545.5 kg.
     kernel::System sys;
     const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
     vh.place(sim);
     sim.initialize();
     const MassReport r = mass_report(sim, vh);
-    CHECK_THAT(r.total_mass, WithinRel(1544.0, 1e-12));
-    CHECK_THAT(t.total_mass(), WithinRel(1544.0, 1e-12));
+    CHECK_THAT(r.total_mass, WithinRel(1545.5, 1e-12));
+    CHECK_THAT(t.total_mass(), WithinRel(1545.5, 1e-12));
 }
 
 TEST_CASE("Vehicle files: a spring's curve carries the design force at the design length", "[vehicle][files]")

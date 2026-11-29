@@ -1,0 +1,137 @@
+{
+  "$schema": "../../docs/schema/vehicle.schema.json",
+  "format": "multibody vehicle",
+  "version": 1,
+  "units": "SI",
+  "name": "reference sedan",
+  "chassis": {
+    "mass": 1240,
+    "com": [-1.10, 0, 0.56],
+    "inertia": {"xx": 480, "yy": 2050, "zz": 2250, "xz": -35},
+    "lumped_masses": [
+      {"name": "driver", "mass": 75, "position": [-1.40, 0.36, 0.55], "inertia": {"xx": 5, "yy": 6, "zz": 2.5}},
+      {"name": "fuel", "mass": 40, "position": [-2.35, 0, 0.35]}
+    ],
+    "CdA": 0.65,
+    "ClA": 0,
+    "aero_cop": [-1.20, 0, 0.55]
+  },
+  "front_axle": {
+    "suspension_type": "McPherson",
+    "is_steered": true,
+    "wheel_centre": [0, 0.78, 0.2935],
+    "wheel_mass": 17,
+    "arm_mass": 4.5,
+    "upright_mass": 16,
+    "mcpherson": {
+      "lca_pivot": [-0.02, 0.37, 0.205],
+      "lca_outer": [0, 0.715, 0.185],
+      "arm_axis": [1, 0, 0.02],
+      "strut_top": [-0.035, 0.575, 0.83],
+      "strut_lower": [-0.012, 0.665, 0.42],
+      "tierod_inner": [-0.135, 0.345, 0.235],
+      "tierod_outer": [-0.13, 0.695, 0.225]
+    },
+    "k_spring": 26000,
+    "damper_curve": {"file": "dampers.csv"},
+    "top_mount_stiffness": 800000,
+    "bump_travel": 0.055,
+    "bump_stop": {"file": "bump_stop.csv"},
+    "rebound_travel": 0.06,
+    "rebound_stop": {"slope": 300000},
+    "k_arb": 12000,
+    "c_arb": 100,
+    "arb_links": {
+      "enabled": true,
+      "bearing": [-0.22, 0.36, 0.27],
+      "arm_end": [-0.02, 0.56, 0.30],
+      "link_lower": [-0.01, 0.56, 0.197],
+      "arm_mass": 1.5
+    },
+    "tyre": {"file": "tyre.tir"}
+  },
+  "rear_axle": {
+    "suspension_type": "FiveLink",
+    "is_steered": false,
+    "wheel_centre": [-2.70, 0.775, 0.2982],
+    "wheel_mass": 17,
+    "upright_mass": 20,
+    "five_link": {
+      "inner": [[-2.50, 0.42, 0.20], [-2.78, 0.32, 0.20], [-2.48, 0.46, 0.43], [-2.74, 0.42, 0.44], [-2.92, 0.36, 0.24]],
+      "outer": [[-2.66, 0.745, 0.19], [-2.72, 0.75, 0.175], [-2.66, 0.715, 0.425], [-2.71, 0.715, 0.43], [-2.84, 0.75, 0.235]],
+      "spring_chassis": [-2.69, 0.60, 0.72],
+      "spring_upright": [-2.69, 0.69, 0.24]
+    },
+    "k_spring": 26000,
+    "damper_curve": {"file": "dampers.csv"},
+    "bump_travel": 0.06,
+    "bump_stop": {"file": "bump_stop.csv"},
+    "rebound_travel": 0.07,
+    "rebound_stop": {"slope": 300000},
+    "k_arb": 5000,
+    "c_arb": 50,
+    "arb_links": {
+      "enabled": true,
+      "bearing": [-2.45, 0.40, 0.30],
+      "arm_end": [-2.66, 0.62, 0.32],
+      "link_lower": [-2.66, 0.66, 0.22],
+      "arm_mass": 1
+    },
+    "tyre": {"file": "tyre.tir"}
+  },
+  "steering": {
+    "input": "WheelAngle",
+    "steering_ratio": 15.5,
+    "max_steer_angle": 0.62,
+    "column_stiffness": 1500,
+    "column_damping": 1.5,
+    "wheel_inertia": 0.035,
+    "pinion_inertia": 0.0002,
+    "column_axis": [-0.906, 0, 0.423],
+    "stop_stiffness": 1000000,
+    "rack_mass": 2.5,
+    "rack_centre": [-0.135, 0, 0.235]
+  },
+  "powertrain": {
+    "engine": {
+      "full_load": {"file": "engine.csv"},
+      "drag": {"file": "engine.csv"},
+      "inertia": 0.15,
+      "idle_speed": 78.5,
+      "idle_gain": 5,
+      "redline_speed": 680
+    },
+    "coupling": "TorqueConverter",
+    "converter_capacity": 15,
+    "converter_stall_ratio": 2.0,
+    "converter_coupling_point": 0.86,
+    "gear_ratios": [4.58, 2.96, 1.91, 1.45, 1.0, 0.75],
+    "final_drive": 3.27,
+    "efficiency": 0.93,
+    "automatic": true,
+    "shift_up_speed": 600,
+    "shift_down_speed": 150,
+    "shift_time": 0.3,
+    "layout": "FWD",
+    "differential": "Open",
+    "input_inertia": 0.06,
+    "carrier_inertia": 0.05,
+    "side_gear_inertia": 0.005,
+    "spider_inertia": 0.002,
+    "shaft_stiffness": 9000,
+    "shaft_damping": 20,
+    "isolator": {"stiffness": 1500, "A": 1, "beta": 20, "gamma": 5, "n": 1.5}
+  },
+  "brake_system": {
+    "max_pressure": 1.2e7,
+    "response_time": 0.05,
+    "front_gain": 1.8e-4,
+    "rear_gain": 0.8e-4,
+    "knee_pressure": 3e6,
+    "rear_slope": 0.35,
+    "abs": true,
+    "abs_release_slip": 0.15,
+    "abs_apply_slip": 0.08,
+    "abs_min_speed": 2
+  }
+}

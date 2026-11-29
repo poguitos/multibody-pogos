@@ -137,6 +137,17 @@ the ride and hop frequencies and damping they give, and whatever differs
 between its left and right sides. What is probably not meant comes first, as
 warnings (MBD-V014 to V017).
 
+## Every parameter is read
+
+`tests/vehicle/test_parameter_reach.cpp` (task 8.6, D82) moves every parameter
+of the reference cars (`cars/`) up and down and requires the built car to
+answer differently: its accelerations, its constraints' residuals and its
+elements' rates at fixed states far apart, the decisions of its gearbox and
+its anti-lock controller. What changes nothing is listed there with the
+reason (another suspension's table, a converter's numbers with a clutch), and
+together the cars reach every parameter but the names and
+`drivetrain.engine.inertia`, which only `EngineMap::from` reads.
+
 ## How it was checked
 
 - **Each path reads what it writes and holds a value of its own.** On a

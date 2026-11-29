@@ -1,0 +1,10 @@
+# multibody table, version 1
+# Invented: a racing engine with a turbocharger; the power limit is in the car's file.
+speed [rpm], full_load [N m], drag [N m]
+0, 200, -30
+3000, 320, -40
+6000, 430, -55
+8000, 460, -65
+10000, 430, -78
+11500, 380, -90
+12500, 300, -100

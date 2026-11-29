@@ -225,7 +225,14 @@
               "maxItems": 3,
               "description": "[x, y, z] [m]"
             },
-            "arm_axis": {
+            "lca_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "uca_axis": {
               "type": "array",
               "items": {"type": "number"},
               "minItems": 3,
@@ -336,7 +343,14 @@
               "maxItems": 3,
               "description": "[x, y, z] [m]"
             },
-            "arm_axis": {
+            "lca_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "uca_axis": {
               "type": "array",
               "items": {"type": "number"},
               "minItems": 3,
@@ -730,6 +744,7 @@
           }
         },
         "arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "upper_arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "upright_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "axle_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "rocker_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
@@ -972,7 +987,14 @@
               "maxItems": 3,
               "description": "[x, y, z] [m]"
             },
-            "arm_axis": {
+            "lca_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "uca_axis": {
               "type": "array",
               "items": {"type": "number"},
               "minItems": 3,
@@ -1083,7 +1105,14 @@
               "maxItems": 3,
               "description": "[x, y, z] [m]"
             },
-            "arm_axis": {
+            "lca_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "uca_axis": {
               "type": "array",
               "items": {"type": "number"},
               "minItems": 3,
@@ -1477,6 +1506,7 @@
           }
         },
         "arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "upper_arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "upright_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "axle_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "rocker_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
@@ -1624,6 +1654,7 @@
           "description": "a direction [x, y, z], forward, left, up"
         },
         "stop_stiffness": {"type": "number", "minimum": 0, "description": "[N/m]"},
+        "rack_mass": {"type": "number", "exclusiveMinimum": 0, "description": "[kg]"},
         "rack_centre": {
           "type": "array",
           "items": {"type": "number"},

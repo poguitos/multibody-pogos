@@ -35,7 +35,8 @@
       "uca_outer": [0.0, 0.6799999999999999, 0.4],
       "tierod_inner": [0.1, 0.36, 0.27],
       "tierod_outer": [0.1, 0.7, 0.25],
-      "arm_axis": [1.0, 0.0, 0.0],
+      "lca_axis": [1.0, 0.0, 0.0],
+      "uca_axis": [1.0, 0.0, 0.0],
       "spring_chassis": [0.0, 0.7, 0.5],
       "spring_arm": [0.0, 0.7, 0.2],
       "pushrod_arm": [0.0, 0.66, 0.23],
@@ -202,7 +203,8 @@
       "uca_outer": [-2.7, 0.6799999999999999, 0.4],
       "tierod_inner": [-2.6, 0.36, 0.27],
       "tierod_outer": [-2.6, 0.7, 0.25],
-      "arm_axis": [1.0, 0.0, 0.0],
+      "lca_axis": [1.0, 0.0, 0.0],
+      "uca_axis": [1.0, 0.0, 0.0],
       "spring_chassis": [-2.7, 0.7, 0.5],
       "spring_arm": [-2.7, 0.7, 0.2],
       "pushrod_arm": [-2.7, 0.66, 0.23],
@@ -355,7 +357,8 @@
     "wheel_inertia": 0.04,
     "pinion_inertia": 0.0002,
     "column_axis": [-0.906, 0.0, 0.423],
-    "stop_stiffness": 1000000.0
+    "stop_stiffness": 1000000.0,
+    "rack_mass": 1.0
   },
   "drivetrain": {
     "engine": {

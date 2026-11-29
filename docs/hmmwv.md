@@ -236,3 +236,9 @@ Reference: Radau IIA at tol 1e-10, 4.24 s, 2936 steps; z1 from 0.679123 to 0.706
   are the models' details (its fastest mode is eight times slower). The shape
   agrees: on the stiff model the implicit methods' cost grows modestly with
   the accuracy asked, and an explicit method's is fixed by stability.
+
+## The same vehicle as a car
+
+`cars/hmmwv/hmmwv.json` (task 8.6, D82) is this data through the vehicle
+layer, with turning wheels, tyres and a drivetrain. Where it differs and how
+near it is: `cars/README.md`.

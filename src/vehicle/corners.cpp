@@ -19,14 +19,14 @@ namespace {
 
 kernel::Marker at(BodyIndex body, const Vec3& point) { return kernel::Marker{body, Transform3::FromTranslation(point)}; }
 
-/// The mass one axle adds to the chassis's (TemplateVehicle::total_mass).
-Real axle_mass_of(const AxleConfig& ax)
+/// The mass one axle adds to the chassis's (VehicleTemplate::total_mass).
+Real axle_mass_of(const AxleConfig& ax, Real rack_mass)
 {
     Real m = 2.0 * ax.wheel_mass;
     switch (ax.suspension_type) {
         case SuspensionType::Simple: return m + 2.0 * ax.carrier_mass;
         case SuspensionType::DoubleWishbone:
-            m += 2.0 * (2.0 * ax.arm_mass + ax.upright_mass);
+            m += 2.0 * (ax.arm_mass + ax.upper_arm_mass.value_or(ax.arm_mass) + ax.upright_mass);
             if (ax.spring_layout == SpringLayout::Pushrod) m += 2.0 * ax.rocker_mass;
             break;
         case SuspensionType::McPherson: m += 2.0 * (ax.arm_mass + ax.upright_mass); break;
@@ -35,7 +35,7 @@ Real axle_mass_of(const AxleConfig& ax)
         case SuspensionType::SolidAxle: m += ax.axle_mass; break;
     }
     if (ax.arb_links.enabled) m += 2.0 * ax.arb_links.arm_mass;
-    if (ax.is_steered) m += detail::steering_rack_mass;
+    if (ax.is_steered) m += rack_mass;
     return m;
 }
 
@@ -59,7 +59,8 @@ Real VehicleTemplate::total_mass() const
 {
     Real lumped = 0.0;
     for (const LumpedMass& l : chassis.lumped_masses) lumped += l.mass;
-    return chassis.mass + lumped + axle_mass_of(front_axle) + axle_mass_of(rear_axle);
+    return chassis.mass + lumped + axle_mass_of(front_axle, steering.rack_mass)
+         + axle_mass_of(rear_axle, steering.rack_mass);
 }
 
 // ============================================================================
@@ -81,8 +82,8 @@ DwbHardpoints DwbHardpoints::mirrored() const
 {
     DwbHardpoints h = *this;
     for (Vec3* v : {&h.lca_pivot, &h.lca_outer, &h.uca_pivot, &h.uca_outer, &h.tierod_inner, &h.tierod_outer,
-                    &h.arm_axis, &h.spring_chassis, &h.spring_arm, &h.pushrod_arm, &h.rocker_pivot, &h.rocker_axis,
-                    &h.rocker_pushrod, &h.rocker_spring, &h.pushrod_spring_chassis}) {
+                    &h.lca_axis, &h.uca_axis, &h.spring_chassis, &h.spring_arm, &h.pushrod_arm, &h.rocker_pivot,
+                    &h.rocker_axis, &h.rocker_pushrod, &h.rocker_spring, &h.pushrod_spring_chassis}) {
         *v = mbd::mirrored(*v);
     }
     return h;
@@ -218,8 +219,10 @@ DoubleWishboneParams detail::make_dwb_params_for_corner(const AxleConfig& ax, bo
     p.uca_outer = h.uca_outer;
     p.tierod_inner = h.tierod_inner;
     p.tierod_outer = h.tierod_outer;
-    p.arm_axis = h.arm_axis;
-    p.arm_mass = ax.arm_mass;
+    p.lca_axis = h.lca_axis;
+    p.uca_axis = h.uca_axis;
+    p.lca_mass = ax.arm_mass;
+    p.uca_mass = ax.upper_arm_mass.value_or(ax.arm_mass);
     p.upright_mass = ax.upright_mass;
     p.upper_arm_change = ax.shims.camber[right ? 1 : 0].change();
     p.tierod_change = ax.shims.toe[right ? 1 : 0].change();
@@ -430,6 +433,9 @@ std::array<VehicleCorner, 2> detail::build_solid_axle_corners(kernel::System& sy
                                                              const AxleConfig& ax, const std::string& name)
 {
     MBD_THROW_IF(ax.is_steered, "MBD-V002: build_solid_axle_corners: a solid axle cannot be steered");
+    MBD_THROW_IF(ax.wheel_centre_right,
+                 "MBD-V002: build_solid_axle_corners: a solid axle's wheels are mirror images; it has no right wheel "
+                 "centre of its own (wheel_centre_right)");
     check_layout(ax, "build_solid_axle_corners");
     const SolidAxleParams p = make_solid_axle_params(ax);
     const SolidAxle a = build_solid_axle(sys, chassis, p);

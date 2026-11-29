@@ -92,6 +92,7 @@ and the journal entry of the work refers to them by number
 | D79 | Fidelity of suspension and tyres: a function from one specification to a simpler one; simple corners with the linkage's wheel rate by virtual work and the car's mass properties kept; a linear tyre about the axle's load | 29 Nov 2026 | In force, task 8.3 (part 3) |
 | D80 | Setup: targets in the car, solved on request; adjustments as lengths in the constraints, found by the assembly (spring units' lengths held) and the statics; ride heights at two points, a roll, one cross weight; the bars set to carry nothing | 29 Nov 2026 | In force, task 8.4 |
 | D81 | Diagnostics of a car from its specification: freedoms counted and expected, masses, link lengths as designed and as set up, the angles that can toggle, wheel rates along the travel, the sides compared; what is probably not meant as warnings with codes | 29 Nov 2026 | In force, task 8.5 |
+| D82 | Reference cars as files, invented but for the HMMWV and labelled so; every parameter moved must change what the built model answers at fixed states, or be listed with its reason; the cars together must reach every parameter there is | 29 Nov 2026 | In force, task 8.6 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -4100,3 +4101,64 @@ and the journal entry of the work refers to them by number
     m/s^2; with its own motion, as the others.
 - **Record.** Journal: Phase 8, diagnostics; `mbd/vehicle/diagnostics.hpp`,
   `tests/vehicle/test_diagnostics.cpp`.
+
+## D82. Reference cars as files, invented but for the HMMWV and labelled so; every parameter moved must change what the built model answers at fixed states, or be listed with its reason; the cars together must reach every parameter there is
+
+- **Context.** Task 8.6: a sedan, a sports car, a formula-style car with
+  pushrods and an aerodynamic map, and the HMMWV, as files; and a test that
+  moves every parameter of each and requires the built model to change, with
+  the exceptions listed (D42, from a review of code in which parameters were
+  stored, documented and never read). The author was asked two things
+  (whether the formula car's data should be invented, and whether the HMMWV
+  should be a car beside the benchmark) and answered "Keep going please": what
+  follows are the proposals made with the questions, easy to change.
+- **Decision.**
+  - **The sedan, the sports car and the formula car are invented, and say so**
+    in their folder's README and in each table's first line. Real cars' data
+    of this completeness is not published; a file that looked like a real
+    car's would be worse than one that does not.
+  - **The HMMWV is a car with the benchmark's data**, beside the benchmark,
+    which stays what is compared with the paper and with Chrono. How near the
+    two are is tested.
+  - **What the template could not hold was given a place**: each wishbone has an
+    axis of its own (`lca_axis`, `uca_axis` in place of one `arm_axis`), the
+    upper arm a mass of its own, and the steering rack's mass is a parameter
+    (it was a constant of 1 kg in the code).
+  - **A parameter counts as reaching the model when the built car answers
+    differently**: its accelerations, its constraints' residuals and its
+    elements' rates at eighteen fixed states far apart, and its gearbox's and
+    its anti-lock controller's decisions over sweeps. A parameter nothing
+    reads changes no bit of that.
+  - **The exceptions are a list in the test**, patterns with reasons, checked
+    both ways: a listed parameter that changes something fails, and a pattern
+    that matches nothing fails.
+  - **Together the cars must reach every parameter**: two more, made in the test
+    (a truck on trailing arms and a solid axle, an electric car of simple
+    corners), have what the four have not. Three of the 381 are read by
+    nothing built: the car's name, a lumped mass's name, the simple
+    drivetrain's engine inertia. The setup's targets (20 of the 381) are read
+    by solve_setup, which is tested by solving for each target moved.
+- **Alternatives.**
+  - Comparing the model's data (placements, masses, stiffnesses): a value can
+    be in the model and used by nothing.
+  - Running each car for a second: fifteen hundred moves a car at seconds each.
+    An answer takes two milliseconds, and the states are chosen rather than
+    driven to.
+  - Taking the exceptions from the program's own list of what a car needs:
+    the test would check the program against itself.
+  - Real cars' published data: partial, and of mixed origin.
+- **Consequences.**
+  - Faults found and mended: a driven rack steered a car with its tie rods
+    behind the axle the wrong way (the ratio's absolute value, since Phase
+    2); a bar with damping only and no drop links was left out; a solid
+    axle's right wheel centre was half read (refused now, MBD-V002), and a
+    pushrod on a simple corner ignored (refused); a file had to give two
+    values that nothing read (the shift time of a gearbox the driver shifts,
+    the simple drivetrain's engine inertia).
+  - A vehicle file with `arm_axis` in a double wishbone is refused with the
+    nearest name (MBD-I004).
+  - A corner still has one spring unit: the HMMWV's damper is on its spring's
+    line.
+- **Record.** Journal: Phase 8, reference cars; `cars/README.md`,
+  `tests/vehicle/test_reference_cars.cpp`,
+  `tests/vehicle/test_parameter_reach.cpp`.

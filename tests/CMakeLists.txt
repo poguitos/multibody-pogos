@@ -127,6 +127,8 @@ mbd_add_test_exe(test_vehicle
     vehicle/test_simplified.cpp
     vehicle/test_setup.cpp
     vehicle/test_diagnostics.cpp
+    vehicle/test_reference_cars.cpp
+    vehicle/test_parameter_reach.cpp
     test_vehicle.cpp
     test_vehicle_template.cpp
     test_steering.cpp

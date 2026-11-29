@@ -84,7 +84,7 @@ void Vehicle::set_steering(Real delta)
             } else {
                 if (ch.tire) ch.tire->steer_angle = 0.0;
                 if (ch.on_rack && ch.rack_per_rad != 0.0) {
-                    ratio_sum += std::abs(ch.rack_per_rad);
+                    ratio_sum += ch.rack_per_rad;   // negative for tie rods behind the axle
                     ++n_on_rack;
                 }
             }
@@ -156,10 +156,10 @@ std::shared_ptr<AerodynamicForce> make_aerodynamics(const ChassisConfig& chassis
 std::shared_ptr<AntiRollBar> make_anti_roll_bar(const Vehicle& car, int a)
 {
     const AxleConfig& ax = a == 0 ? car.spec.front_axle : car.spec.rear_axle;
-    if (!(ax.k_arb > 0.0) || detail::anti_roll_bar_on_links(ax)) return nullptr;
+    if ((!(ax.k_arb > 0.0) && !(ax.c_arb > 0.0)) || detail::anti_roll_bar_on_links(ax)) return nullptr;
     MBD_THROW_IF(ax.suspension_type == SuspensionType::SolidAxle,
                  std::string("MBD-V012: build_vehicle: the ") + (a == 0 ? "front" : "rear")
-                     + " axle's anti-roll bar (k_arb) would act between a solid axle and itself; give it drop links "
+                     + " axle's anti-roll bar (k_arb, c_arb) would act between a solid axle and itself; give it drop links "
                        "(arb_links)");
     auto bar = std::make_shared<AntiRollBar>(car.chassis_body, car.upright(2 * a), car.upright(2 * a + 1), ax.k_arb,
                                              ax.c_arb);
@@ -252,10 +252,10 @@ VehicleCorner detail::build_simple_corner(
 namespace {
 
 /// A steering rack's inertia in its frame (the chassis frame at zero travel):
-/// a bar of detail::steering_rack_mass along Y, its centre at `centre`.
-RigidBodyInertia rack_inertia(const Vec3& centre)
+/// a bar of `mass` along Y, its centre at `centre`.
+RigidBodyInertia rack_inertia(Real mass, const Vec3& centre)
 {
-    RigidBodyInertia I = RigidBodyInertia::from_solid_box(detail::steering_rack_mass, Vec3(0.02, 0.4, 0.02));
+    RigidBodyInertia I = RigidBodyInertia::from_solid_box(mass, Vec3(0.02, 0.4, 0.02));
     I.com_B = centre;
     return I;
 }
@@ -264,7 +264,7 @@ RigidBodyInertia rack_inertia(const Vec3& centre)
 
 BodyIndex detail::add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
                                     const std::shared_ptr<SteeringRack>& rack,
-                                    const std::string& name, const Vec3& mass_centre)
+                                    const std::string& name, const Vec3& mass_centre, Real mass)
 {
     // Rx(-pi/2) maps the joint's Z (the sliding axis) to the chassis's Y; the
     // same rotation on both sides keeps the rack's frame along the chassis's.
@@ -272,7 +272,7 @@ BodyIndex detail::add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
     const BodyIndex body = sys.model.add_body(
         chassis_body, std::make_shared<kernel::PrismaticJointModel>(),
         Transform3::FromRotation(R_rack), Transform3::FromRotation(R_rack),
-        rack_inertia(mass_centre), name);
+        rack_inertia(mass, mass_centre), name);
     if (rack) {
         sys.constraints.push_back(std::make_shared<kernel::JointDriver>(sys.model, body, follow(rack)));
     }
@@ -379,6 +379,8 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
     // What a simple corner has no place for is refused, not ignored (D42).
     for (const AxleConfig* ax : {&tmpl.front_axle, &tmpl.rear_axle}) {
         detail::check_adjustments(*ax, "build_vehicle");
+        MBD_THROW_IF(ax->suspension_type == SuspensionType::Simple && ax->spring_layout == SpringLayout::Pushrod,
+                     "MBD-V002: build_vehicle: a pushrod (SpringLayout::Pushrod) is for a double wishbone");
         MBD_THROW_IF(ax->suspension_type == SuspensionType::Simple
                          && (!ax->spring_curve.is_zero() || !ax->damper_curve.is_zero() || std::isfinite(ax->bump_travel)
                              || std::isfinite(ax->rebound_travel) || ax->top_mount_stiffness != 0.0),
@@ -405,7 +407,8 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
             if (!(a == 0 && column)) vh.rack[a] = std::make_shared<SteeringRack>();
             vh.rack_body[a] = detail::add_steering_rack(sys, vh.chassis_body, vh.rack[a],
                                                         a == 0 ? "rack_front" : "rack_rear",
-                                                        tmpl.steering.rack_centre.value_or(tmpl.chassis.com));
+                                                        tmpl.steering.rack_centre.value_or(tmpl.chassis.com),
+                                                        tmpl.steering.rack_mass);
         }
     }
 

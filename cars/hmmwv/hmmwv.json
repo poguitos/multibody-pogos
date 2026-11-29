@@ -1,0 +1,122 @@
+{
+  "$schema": "../../docs/schema/vehicle.schema.json",
+  "format": "multibody vehicle",
+  "version": 1,
+  "units": "SI",
+  "name": "reference HMMWV",
+  "chassis": {
+    "mass": 2086.52,
+    "com": [-1.592965, 0, 0.6876],
+    "inertia": {"xx": 1078.52, "yy": 2955.66, "zz": 3570.2},
+    "CdA": 2.0,
+    "ClA": 0,
+    "aero_cop": [-1.65, 0, 0.9]
+  },
+  "front_axle": {
+    "suspension_type": "DoubleWishbone",
+    "is_steered": true,
+    "wheel_centre": [0, 0.91, 0.4486],
+    "wheel_mass": 71.105,
+    "arm_mass": 23.965,
+    "upper_arm_mass": 5.813,
+    "upright_mass": 19.45,
+    "dwb": {
+      "lca_pivot": [0.04, 0.307, 0.4746],
+      "lca_outer": [0.004, 0.787, 0.3566],
+      "lca_axis": [0.446, 0, 0],
+      "uca_pivot": [-0.118, 0.462, 0.6951],
+      "uca_outer": [-0.013, 0.716, 0.6896],
+      "uca_axis": [0.22, -0.032, 0.049],
+      "tierod_inner": [-0.21, 0.448, 0.5286],
+      "tierod_outer": [-0.136, 0.821, 0.4586],
+      "spring_chassis": [0.144, 0.51, 0.6716],
+      "spring_arm": [0.137, 0.543, 0.4276]
+    },
+    "spring_curve": {"file": "front_spring.csv"},
+    "c_damper": 19015.5692,
+    "tyre": {
+      "type": "fiala",
+      "free_radius": 0.4699,
+      "vertical_stiffness": 296325,
+      "vertical_damping": 3502,
+      "nominal_load": 6300,
+      "low_speed": 1,
+      "rolling_resistance": 0.012,
+      "carcass_stiffness_x": 500000,
+      "carcass_stiffness_y": 250000,
+      "slip_stiffness": 150000,
+      "cornering_stiffness": 90000,
+      "friction_max": 0.8,
+      "friction_min": 0.7,
+      "width": 0.3175
+    }
+  },
+  "rear_axle": {
+    "suspension_type": "DoubleWishbone",
+    "is_steered": false,
+    "wheel_centre": [-3.30193, 0.91, 0.4486],
+    "wheel_mass": 71.105,
+    "arm_mass": 23.965,
+    "upper_arm_mass": 5.813,
+    "upright_mass": 19.45,
+    "dwb": {
+      "lca_pivot": [-3.33793, 0.307, 0.4746],
+      "lca_outer": [-3.30193, 0.787, 0.3566],
+      "lca_axis": [0.446, 0, 0],
+      "uca_pivot": [-3.12493, 0.462, 0.7006],
+      "uca_outer": [-3.30193, 0.716, 0.6906],
+      "uca_axis": [0.272, 0, 0.004],
+      "tierod_inner": [-3.11493, 0.416, 0.5336],
+      "tierod_outer": [-3.16793, 0.821, 0.4656],
+      "spring_chassis": [-3.44193, 0.502, 0.7306],
+      "spring_arm": [-3.43493, 0.543, 0.4276]
+    },
+    "spring_curve": {"file": "rear_spring.csv"},
+    "c_damper": 36725.2201,
+    "tyre": {
+      "type": "fiala",
+      "free_radius": 0.4699,
+      "vertical_stiffness": 296325,
+      "vertical_damping": 3502,
+      "nominal_load": 6300,
+      "low_speed": 1,
+      "rolling_resistance": 0.012,
+      "carcass_stiffness_x": 500000,
+      "carcass_stiffness_y": 250000,
+      "slip_stiffness": 150000,
+      "cornering_stiffness": 90000,
+      "friction_max": 0.8,
+      "friction_min": 0.7,
+      "width": 0.3175
+    }
+  },
+  "steering": {
+    "input": "RackTravel",
+    "rack_mass": 9.072,
+    "rack_centre": [-0.21, 0, 0.5286]
+  },
+  "drivetrain": {
+    "engine": {
+      "max_torque": 390,
+      "idle_rpm": 700,
+      "peak_torque_rpm": 1800,
+      "redline_rpm": 3600,
+      "idle_torque_fraction": 0.7,
+      "redline_torque_fraction": 0.6,
+      "inertia": 0.8
+    },
+    "gearbox": {
+      "ratios": [2.5, 1.5, 1.0, 0.75],
+      "final_drive": 5.2,
+      "efficiency": 0.85,
+      "shift_up_rpm": 3200,
+      "shift_down_rpm": 1400
+    },
+    "brakes": {
+      "max_torque": 16000,
+      "front_bias": 0.55
+    },
+    "layout": "AWD",
+    "front_torque_split": 0.5
+  }
+}

@@ -330,7 +330,8 @@
     "wheel_inertia": 0.04,
     "pinion_inertia": 0.0002,
     "column_axis": [-0.906, 0.0, 0.423],
-    "stop_stiffness": 1000000.0
+    "stop_stiffness": 1000000.0,
+    "rack_mass": 1.0
   },
   "drivetrain": {
     "engine": {

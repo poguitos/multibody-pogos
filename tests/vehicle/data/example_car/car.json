@@ -30,7 +30,8 @@
       "uca_outer": [0, 0.68, 0.41],
       "tierod_inner": [0.1, 0.36, 0.28],
       "tierod_outer": [0.1, 0.70, 0.26],
-      "arm_axis": [1, 0, 0],
+      "lca_axis": [1, 0, 0],
+      "uca_axis": [1, 0, 0],
       "spring_chassis": [0, 0.60, 0.56],
       "spring_arm": [0, 0.62, 0.2225]
     },
@@ -53,7 +54,7 @@
     },
     "tyre": {"file": "tyre.tir"}
   },
-  "steering": {"input": "RackTravel"},
+  "steering": {"input": "RackTravel", "rack_mass": 2.5},
   "powertrain": {
     "engine": {
       "full_load": {"file": "engine.csv"},

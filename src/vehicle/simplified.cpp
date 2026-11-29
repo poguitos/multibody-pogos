@@ -122,6 +122,7 @@ AxleConfig simple_axle(const VehicleTemplate& spec, const Vehicle& full, int a)
     s.rebound_stop = Curve();
     s.bump_travel = s.rebound_travel = std::numeric_limits<Real>::infinity();
     s.top_mount_stiffness = 0.0;
+    s.spring_layout = SpringLayout::CoilOver;
     s.arb_links.enabled = false;
     s.shims = AxleShims();   // the setup: given to its seats (simplified)
     return s;

@@ -5,8 +5,8 @@ refuses as such (tests/vehicle/test_vehicle_files.cpp): every key misspelt,
 every value of another kind, every number below its range.
 
 The files are tests/vehicle/data/written/*.json, which that test keeps equal to
-what the program writes, and tests/vehicle/data/example_car/car.json, written
-by hand."""
+what the program writes, and, written by hand,
+tests/vehicle/data/example_car/car.json and the reference cars (cars/)."""
 
 import copy
 import json
@@ -19,7 +19,8 @@ jsonschema = pytest.importorskip("jsonschema")
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "tests" / "vehicle" / "data"
 SCHEMA = json.loads((ROOT / "docs" / "schema" / "vehicle.schema.json").read_text(encoding="utf-8"))
-FILES = sorted(DATA.glob("written/*.json")) + [DATA / "example_car" / "car.json"]
+CARS = sorted((ROOT / "cars").glob("*/*.json"))
+FILES = sorted(DATA.glob("written/*.json")) + [DATA / "example_car" / "car.json"] + CARS
 
 
 def validator():

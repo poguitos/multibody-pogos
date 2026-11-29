@@ -1,0 +1,7 @@
+# multibody table, version 1
+# Invented: a slightly progressive spring, from its free length.
+compression [mm], force [N]
+0, 0
+50, 3350
+100, 7000
+150, 11100
