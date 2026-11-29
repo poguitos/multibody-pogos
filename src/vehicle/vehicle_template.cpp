@@ -63,14 +63,12 @@ VehicleTemplate VehicleTemplate::DefaultSedan()
     VehicleTemplate t;
     t.name = "default_sedan";
 
-    // Simple corners only: each axle's point is its springs' top mounts, at
-    // the chassis's centre of mass's height (as before task 8.1), 0.49 m up:
-    // the tyre's loaded radius, about 0.295 m, and the front spring's length
-    // at rest, about 0.197 m, so that the frame's origin is near the ground.
+    // Simple corners only. The wheel centres at the default points, 0.30 m
+    // up, the chassis's centre of mass 0.20 m above them: the springs' lengths
+    // at rest are 0.213 m in front and 0.194 m behind, their top mounts that
+    // much above the wheel centres.
     t.chassis.mass = 1400.0;
-    t.chassis.com = Vec3(-1.35, 0.0, 0.49);
-    t.front_axle.move_to(Vec3(0.0, 0.8, 0.49));
-    t.rear_axle.move_to(Vec3(-2.7, 0.8, 0.49));
+    t.chassis.com = Vec3(-1.35, 0.0, 0.50);
 
     t.front_axle.suspension_type = SuspensionType::Simple;
     t.front_axle.is_steered = true;
@@ -481,10 +479,9 @@ VehicleHandle build_vehicle(kernel::System& sys,
         }
     }
 
-    // --- Each corner's wheel centre in the vehicle frame (task 8.1): a
-    // simple corner's mount in a car of simple corners only ---
+    // --- Each corner's wheel centre in the vehicle frame (task 8.1) ---
     struct CornerDef {
-        Vec3 mount_pos;
+        Vec3 wheel_centre;
         const AxleConfig& axle;
         bool is_right;
         std::string name;
@@ -496,18 +493,6 @@ VehicleHandle build_vehicle(kernel::System& sys,
         {tmpl.rear_axle.centre(false),  tmpl.rear_axle,  false, "RL"},
         {tmpl.rear_axle.centre(true),   tmpl.rear_axle,  true,  "RR"},
     }};
-
-    const bool linkage = tmpl.front_axle.suspension_type != SuspensionType::Simple
-                      || tmpl.rear_axle.suspension_type != SuspensionType::Simple;
-
-    // --- A car of simple corners only: as before task 7.6, each corner
-    // whole (slider, wheel, spring, tyre), its mount at its axle's point.
-    if (!linkage) {
-        for (int c = 0; c < 4; ++c) {
-            const auto& cd = corner_defs[static_cast<std::size_t>(c)];
-            vh.corners[c] = detail::build_simple_corner(sys, vh.chassis_body, cd.mount_pos, cd.axle, cd.name);
-        }
-    }
 
     // --- The linkage axles' mechanisms (task 7.6): a linkage corner's or a
     // solid axle's bodies, joints and constraints, and an anti-roll bar's
@@ -541,9 +526,8 @@ VehicleHandle build_vehicle(kernel::System& sys,
     // lie (the reference configuration, the chassis at the origin): the
     // whole weight shared between the axles' wheel centres by the lever rule
     // (detail::lever_share, as mass_report shares the sprung mass), half of
-    // each axle's to each wheel. In a mixed car the simple corners are not
-    // made yet: their wheels (all their mass, the slider having none) are at
-    // their axle's X.
+    // each axle's to each wheel. The simple corners are not made yet: their
+    // wheels (all their mass, the slider having none) are at their axle's X.
     {
         kernel::Data data(sys.model);
         kernel::forward_kinematics(sys.model, data, sys.model.neutral_configuration());
@@ -555,33 +539,29 @@ VehicleHandle build_vehicle(kernel::System& sys,
             mass += I.mass;
             moment += I.mass * (s.p_WB + s.q_WB * I.com_B).x();
         }
-        if (linkage) {
-            for (int a = 0; a < 2; ++a) {
-                const AxleConfig& ax = *axles[static_cast<std::size_t>(a)];
-                if (ax.suspension_type != SuspensionType::Simple) continue;
-                mass += 2.0 * ax.wheel_mass;
-                moment += 2.0 * ax.wheel_mass * (a == 0 ? x_f : x_r);
-            }
+        for (int a = 0; a < 2; ++a) {
+            const AxleConfig& ax = *axles[static_cast<std::size_t>(a)];
+            if (ax.suspension_type != SuspensionType::Simple) continue;
+            mass += 2.0 * ax.wheel_mass;
+            moment += 2.0 * ax.wheel_mass * (a == 0 ? x_f : x_r);
         }
         const Real front = 0.5 * g_accel * detail::lever_share(mass, moment / mass, x_f, x_r);
         vh.design_tyre_load = {{front, 0.5 * g_accel * mass - front}};
     }
 
-    // --- A mixed car's simple corners: each mount raised by its spring's
-    // length under its load less its wheel's weight, so that at the design
-    // position its wheel centre too is at the chassis frame's Z = 0.
-    if (linkage) {
-        for (int c = 0; c < 4; ++c) {
-            const auto& cd = corner_defs[static_cast<std::size_t>(c)];
-            const AxleConfig& ax = cd.axle;
-            if (ax.suspension_type != SuspensionType::Simple) continue;
-            const Real force = vh.design_tyre_load[static_cast<std::size_t>(c / 2)] - ax.wheel_mass * g_accel;
-            const Real length = ax.spring_rest_length - force / ax.k_spring;
-            vh.corners[c] = detail::build_simple_corner(sys, vh.chassis_body, cd.mount_pos + Vec3(0.0, 0.0, length),
-                                                        ax, cd.name);
-            vh.corners[c].design_spring_force = force;
-            vh.corners[c].design_spring_length = length;
-        }
+    // --- The simple corners: each mount above its wheel centre by its
+    // spring's length under its load less its wheel's weight, so that at the
+    // design position its wheel centre is at its axle's point.
+    for (int c = 0; c < 4; ++c) {
+        const auto& cd = corner_defs[static_cast<std::size_t>(c)];
+        const AxleConfig& ax = cd.axle;
+        if (ax.suspension_type != SuspensionType::Simple) continue;
+        const Real force = vh.design_tyre_load[static_cast<std::size_t>(c / 2)] - ax.wheel_mass * g_accel;
+        const Real length = ax.spring_rest_length - force / ax.k_spring;
+        vh.corners[c] = detail::build_simple_corner(sys, vh.chassis_body, cd.wheel_centre + Vec3(0.0, 0.0, length),
+                                                    ax, cd.name);
+        vh.corners[c].design_spring_force = force;
+        vh.corners[c].design_spring_length = length;
     }
 
     // --- The linkage corners' spring units, set by virtual work to hold the
@@ -667,77 +647,16 @@ void roll_wheels(kernel::Simulator& sim, const VehicleHandle& vh)
     }
 }
 
-namespace {
-
-/// The placement of a car of simple corners only, as it was before task 7.6
-/// (see set_vehicle_equilibrium).
-void legacy_vehicle_equilibrium(kernel::Simulator& sim, const VehicleHandle& vh)
-{
-    const auto& t = vh.tmpl;
-    const kernel::Model& model = sim.system.model;
-
-    sim.q = model.neutral_configuration();
-    sim.v.setZero();
-
-    // Per-wheel static load: the builder's, from the masses and where they
-    // lie (task 7.11: a centre of mass off the chassis frame's origin, or
-    // lumped masses, now count)
-    const Real W_front_per = vh.design_tyre_load[0];
-    const Real W_rear_per  = vh.design_tyre_load[1];
-
-    // Per-corner world-frame wheel center height (contact at z=0)
-    const Real wheel_z_front_world =
-        t.front_axle.tyre_body().free_radius - W_front_per / t.front_axle.tyre_body().vertical_stiffness;
-    const Real wheel_z_rear_world =
-        t.rear_axle.tyre_body().free_radius - W_rear_per / t.rear_axle.tyre_body().vertical_stiffness;
-
-    // The chassis frame's origin, unpitched, under each axle's mounts: the
-    // wheel centre's height, the spring's length under its load above it,
-    // less the mounts' height in the frame (the axle's point, task 8.1).
-    auto chassis_height = [](const CornerHandle& corner, const AxleConfig& ax, Real wheel_z, Real W_per) {
-        if (corner.type == SuspensionType::Simple) {
-            const Real spring_compr = W_per / ax.k_spring;
-            return wheel_z + (ax.spring_rest_length - spring_compr) - ax.wheel_centre.z();
-        }
-        return wheel_z - ax.wheel_centre.z();
-    };
-    const Real chassis_z_front = chassis_height(vh.corners[0], t.front_axle, wheel_z_front_world, W_front_per);
-    const Real chassis_z_rear  = chassis_height(vh.corners[2], t.rear_axle, wheel_z_rear_world, W_rear_per);
-    const Real chassis_z = 0.5 * (chassis_z_front + chassis_z_rear);
-
-    // The free joint's coordinates start with the translation (x, y, z).
-    sim.q(model.idx_q[vh.chassis_body] + 2) = chassis_z;
-
-    // Simple corners: the prismatic coordinate is the suspension travel, from
-    // the mount down to the wheel centre.
-    for (int c = 0; c < 4; ++c) {
-        if (vh.corners[c].type != SuspensionType::Simple) continue;
-        const Real wheel_z = (c < 2) ? wheel_z_front_world : wheel_z_rear_world;
-        const Real mount_z = (c < 2 ? t.front_axle : t.rear_axle).wheel_centre.z();
-        sim.q(model.idx_q[vh.corners[c].upright_body]) = chassis_z + mount_z - wheel_z;
-    }
-
-    sim.refresh();
-}
-
-} // namespace
-
 void set_vehicle_equilibrium(kernel::Simulator& sim, const VehicleHandle& vh)
 {
     const auto& t = vh.tmpl;
-    const bool linkage = t.front_axle.suspension_type != SuspensionType::Simple
-                      || t.rear_axle.suspension_type != SuspensionType::Simple;
-    if (!linkage) {
-        legacy_vehicle_equilibrium(sim, vh);
-        return;
-    }
     const kernel::Model& model = sim.system.model;
     sim.q = model.neutral_configuration();
     sim.v.setZero();
 
     // Each axle's loaded radius. At the design position every wheel centre
-    // is at its axle's point (build_vehicle raised a mixed car's simple
-    // corners' mounts to put them there).
+    // is at its axle's point (build_vehicle put a simple corner's mount
+    // above it so that it is).
     std::array<Real, 2> radius{};
     for (std::size_t a = 0; a < 2; ++a) {
         const TyreBody tyre = (a == 0 ? t.front_axle : t.rear_axle).tyre_body();

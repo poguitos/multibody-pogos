@@ -132,16 +132,57 @@ TEST_CASE("Template: equilibrium tire loads are correct", "[template][equilibriu
     const Real W_front_per = W_total * (L - a) / L * 0.5;
     const Real W_rear_per  = W_total * a / L * 0.5;
 
-    // Allow 5% tolerance — equilibrium is approximate with different F/R springs
-    REQUIRE_THAT(vh.tire(0)->get_vertical_force(), WithinAbs(W_front_per, W_front_per * 0.05));
-    REQUIRE_THAT(vh.tire(1)->get_vertical_force(), WithinAbs(W_front_per, W_front_per * 0.05));
-    REQUIRE_THAT(vh.tire(2)->get_vertical_force(), WithinAbs(W_rear_per,  W_rear_per * 0.05));
-    REQUIRE_THAT(vh.tire(3)->get_vertical_force(), WithinAbs(W_rear_per,  W_rear_per * 0.05));
+    // The car stands unpitched (equal loads on equal tyres, its wheel centres
+    // at one height) with every tyre at its load: the loads to rounding,
+    // 1e-16 of the radius, 0.3 m, times 2.1e5 N/m, 6e-12 N of 3826 N, a few
+    // such; allow 1e-12 of them. (Until task 8.3 the placement was
+    // approximate, and the loads were allowed 5 %.)
+    REQUIRE_THAT(vh.tire(0)->get_vertical_force(), WithinAbs(W_front_per, W_front_per * 1e-12));
+    REQUIRE_THAT(vh.tire(1)->get_vertical_force(), WithinAbs(W_front_per, W_front_per * 1e-12));
+    REQUIRE_THAT(vh.tire(2)->get_vertical_force(), WithinAbs(W_rear_per,  W_rear_per * 1e-12));
+    REQUIRE_THAT(vh.tire(3)->get_vertical_force(), WithinAbs(W_rear_per,  W_rear_per * 1e-12));
+}
 
-    // Total should equal weight within 1%
-    Real total_Fz = 0.0;
-    for (int c = 0; c < 4; ++c) total_Fz += vh.tire(c)->get_vertical_force();
-    REQUIRE_THAT(total_Fz, WithinAbs(W_total, W_total * 0.01));
+TEST_CASE("Template: a car of simple corners is placed as every other, its wheel centres at its axles' points",
+          "[template][equilibrium]")
+{
+    using namespace mbd;
+
+    // Task 8.3: one placement for every car. The sedan stands unpitched, so
+    // gravity is along its own axes and it is in equilibrium to rounding:
+    // forces of 3826 N balanced to 6e-12 N (above) on parts of 40 kg at the
+    // least, and the car's tyres' spring forces on the wheels: allow 1e-10
+    // m/s^2 (rad/s^2). With its centre of mass 0.3 m further forward it
+    // stands pitched, and still every wheel centre is at its axle's point in
+    // the vehicle frame and at its tyre's loaded radius above the road. The
+    // loads are the lever rule's, by hand: the chassis's 1400 kg at 1.05 m
+    // behind the front axle puts 1400 x 1.65 / 2.7 = 855.556 kg on the front
+    // axle, its wheels 80 kg: 467.778 kg a wheel; the rear 312.222 kg.
+    for (const bool forward : {false, true}) {
+        VehicleTemplate t = VehicleTemplate::DefaultSedan();
+        if (forward) t.chassis.com.x() += 0.3;
+        kernel::System sys;
+        const VehicleHandle vh = build_vehicle(sys, t);
+        kernel::Simulator sim(sys);
+        set_vehicle_equilibrium(sim, vh);
+        const Transform3 to_chassis = sim.states()[static_cast<std::size_t>(vh.chassis_body)].pose_WB().inverse();
+        for (int c = 0; c < 4; ++c) {
+            const AxleConfig& ax = c < 2 ? t.front_axle : t.rear_axle;
+            const Vec3 p = sim.states()[static_cast<std::size_t>(vh.wheel(c))].p_WB;
+            INFO("corner " << c << (forward ? ", centre of mass forward" : ""));
+            CHECK((to_chassis.apply(p) - ax.centre(c % 2 == 1)).norm() < 1e-14);
+            const Real mass = !forward ? 1560.0 / 4.0 : c < 2 ? 0.5 * (1400.0 * 1.65 / 2.7 + 80.0)
+                                                              : 0.5 * (1400.0 * 1.05 / 2.7 + 80.0);
+            CHECK_THAT(vh.design_tyre_load[static_cast<std::size_t>(c / 2)], WithinAbs(mass * g_accel, 1e-9));
+            const TyreBody tyre = ax.tyre_body();
+            CHECK_THAT(p.z(), WithinAbs(tyre.free_radius - mass * g_accel / tyre.vertical_stiffness, 1e-14));
+        }
+        if (!forward) {
+            const VecX a = sim.acceleration(sim.q, sim.v, sim.time);
+            INFO("largest acceleration " << a.cwiseAbs().maxCoeff());
+            CHECK(a.cwiseAbs().maxCoeff() < 1e-10);
+        }
+    }
 }
 
 // ============================================================================

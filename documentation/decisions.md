@@ -87,6 +87,7 @@ and the journal entry of the work refers to them by number
 | D74 | The vehicle data model: every point in the vehicle frame (ISO 8855, origin on the ground below the front axle), left tables mirrored unless a right one is given; VehicleTemplate reshaped in place; parameter sets as named overlays by path | 28 Nov 2026 | In force, task 8.1 |
 | D75 | Parameters by path: one list of the template's fields with kinds and units; values left out read as the ones used; parameter sets applied in order; shims as design and setup stacks, refused by the builder until task 8.4 | 28 Nov 2026 | In force, task 8.1 |
 | D76 | Vehicle files: JSON keyed by the parameters' paths, the reader, writer and schema from the one list of fields; unknown keys, missing data and values without effect refused by name; curves and maps as CSV tables with units; a spring curve, and a powertrain and brake system as a car's data | 29 Nov 2026 | In force, task 8.2 |
+| D77 | Task 8.3's shape, by the author's three answers: a Vehicle that owns its parts in the caller's System; fidelity as build options with derived models; one placement for every car, the axle's point the wheel centre | 29 Nov 2026 | In force, task 8.3 (part 1: the placement) |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -3865,3 +3866,41 @@ and the journal entry of the work refers to them by number
     older I codes widened).
 - **Record.** Journal: Phase 8, vehicle files; `docs/vehicle-files.md`,
   `tests/vehicle/test_vehicle_files.cpp`, `python/tests/test_vehicle_schema.py`.
+
+## D77. Task 8.3's shape, by the author's three answers: a Vehicle that owns its parts in the caller's System; fidelity as build options with derived models; one placement for every car, the axle's point the wheel centre
+
+- **Context.** Task 8.3: one function from specification to model, with
+  fidelity chosen per subsystem; one `Vehicle` handle with named access;
+  `VehicleModel` and `VehicleHandle` removed (F16). Three choices shape the
+  later phases, and were put to the author on 29 November 2026.
+- **Decision** (the author's answers).
+  - **Ownership:** `build_vehicle(sys, spec)` gives a `Vehicle` in the
+    caller's System that owns its drivetrain or powertrain, its brakes and
+    its other parts, and connects them to a Simulator in one call. The
+    alternatives were a vehicle owning its System and Simulator (a trailer, a
+    second car or a rig would need another way in) and names only.
+  - **Fidelity:** build options beside the car. The file describes the car;
+    the options say how finely to model it, the simplified models derived
+    from the full data. The alternatives were options that only choose among
+    the data given, and everything in the car's file (a second file for real
+    time, kept in step by hand).
+  - **Placement:** every car by one rule: an axle's point is its wheel
+    centre, and the car stands with every wheel centre at its tyre's loaded
+    radius. The alternative was to keep the old placement of cars of simple
+    corners (the point their top mounts, the chassis unpitched) until 8.4.
+- **Part 1, the placement.** A simple corner's top mount is above its wheel
+  centre by its spring's length under its load, in every car; the special
+  builder and placement are removed. The sedan preset has its wheel centres
+  0.30 m up and its centre of mass 0.20 m above them.
+- **Consequences of part 1.**
+  - The sedan's four references were written again. That the new rule is the
+    only reason was shown first: the old sedan is the new one with each
+    axle's wheel centre below the centre of mass's height by its spring's
+    length; that car's modes are the old reference's within 1.8e-10 (1.8 % of
+    the tolerance), and started from the old placement it reproduces all
+    three fast references bit for bit.
+  - A car of simple corners now starts at rest: the old placement counted the
+    wheels' weight on the springs and left the chassis unpitched, and the
+    sedan began by dropping into its springs (0.089 m/s).
+- **Record.** Journal: Phase 8, the builder, part 1; `docs/vehicle-data.md`,
+  `docs/suspensions.md`, `tests/regression/README.md`.

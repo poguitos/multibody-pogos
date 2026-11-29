@@ -99,7 +99,11 @@ parameter sets, shims refused by the builder until task 8.4;
 `mbd/io/vehicle_file.hpp`, `docs/vehicle-files.md`; what a car uses must be
 in its file; CSV tables with units; the schema and the stored files are
 written again with `MBD_SCHEMA_UPDATE=1` and `test_vehicle "[files]"`
-after a change to the parameters). Task 8.3, the builder, is next. Conda environments for the project pin
+after a change to the parameters). Task 8.3, the builder (D77, the author's
+answers: a `Vehicle` that owns its parts in the caller's System, fidelity as
+build options with derived models, one placement): part 1 is done, every
+car's axle point its wheel centre, placed at rest (the sedan's references
+written again); part 2, the `Vehicle`, is next, then part 3, the options. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

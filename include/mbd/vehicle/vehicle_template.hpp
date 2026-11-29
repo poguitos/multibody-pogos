@@ -223,9 +223,9 @@ struct AxleConfig {
     bool is_steered{false};
 
     /// The left wheel's centre at the design position, in the vehicle frame
-    /// [m]: the axle's place and half its track. A simple axle in a car of
-    /// simple corners only takes its spring's top mount here, its wheel
-    /// hanging below by the spring's length (as before task 8.1).
+    /// [m]: the axle's place and half its track. Every corner's, whatever its
+    /// suspension: a simple corner's top mount is above it by the spring's
+    /// length under its load (task 8.3).
     Vec3 wheel_centre{example_wheel_centre};
     std::optional<Vec3> wheel_centre_right;   ///< The right wheel's, when not the left's mirror image
 
@@ -834,17 +834,13 @@ void roll_wheels(kernel::Simulator& sim, const VehicleHandle& vh);
 /// Place a template-built vehicle at rest at its static equilibrium: the
 /// simulator's state is set and its kinematics refreshed.
 ///
-/// A car with a linkage corner (task 7.6): each linkage corner at its design
-/// position, which its spring was set to hold under design_tyre_load, each
-/// simple corner at its spring's length under its load less its wheel's
-/// weight, the chassis raised and pitched so that every wheel centre is at
-/// its tyre's loaded radius above the road. At rest there to within the
-/// gravity's small turn into the pitched chassis's axes.
-///
-/// A car of simple corners only keeps the placement it had before: its
-/// chassis at the mean of the heights the axles' springs give under a share
-/// of the whole weight, unpitched (near equilibrium; the sedan's regression
-/// scenarios start there).
+/// Each linkage corner at its design position, which its spring was set to
+/// hold under design_tyre_load, each simple corner at its spring's length
+/// under its load less its wheel's weight, the chassis raised and pitched so
+/// that every wheel centre is at its tyre's loaded radius above the road. At
+/// rest there to within the gravity's small turn into the pitched chassis's
+/// axes. (Until task 8.3 a car of simple corners only was placed another
+/// way.)
 void set_vehicle_equilibrium(kernel::Simulator& sim, const VehicleHandle& vh);
 
 // ============================================================================
@@ -876,7 +872,7 @@ struct CornerRig {
 /// The corner `corner_idx` (FL = 0, FR, RL, RR) of `tmpl` as build_vehicle
 /// makes its mechanism, on a fixed chassis, its tie rod on the chassis, with
 /// a bump driver per wheel holding the wheel centre's height at its design
-/// value (zero: the chassis frame's origin height) plus t; no spring unit,
+/// value plus t; no spring unit,
 /// tyre or anti-roll bar torsion, but an anti-roll bar's half and drop link
 /// if the axle has them. A solid axle comes whole, both drivers +t (heave).
 /// Throws MBD-V002 for a simple corner.

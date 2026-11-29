@@ -6,7 +6,7 @@
   "chassis": {
     "mass": 1400.0,
     "half_extents": [1.5, 0.8, 0.3],
-    "com": [-1.35, 0.0, 0.49],
+    "com": [-1.35, 0.0, 0.5],
     "CdA": 0.7,
     "ClA": 0.0,
     "aero_h_ref": 0.1,
@@ -15,7 +15,7 @@
   "front_axle": {
     "suspension_type": "Simple",
     "is_steered": true,
-    "wheel_centre": [0.0, 0.8, 0.49],
+    "wheel_centre": [0.0, 0.8, 0.3],
     "k_spring": 25000.0,
     "c_damper": 2000.0,
     "spring_rest_length": 0.35,
@@ -162,7 +162,7 @@
   "rear_axle": {
     "suspension_type": "Simple",
     "is_steered": false,
-    "wheel_centre": [-2.7, 0.8, 0.49],
+    "wheel_centre": [-2.7, 0.8, 0.3],
     "k_spring": 22000.0,
     "c_damper": 1800.0,
     "spring_rest_length": 0.35,

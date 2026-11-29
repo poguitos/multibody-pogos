@@ -22,10 +22,9 @@ masses, the aerodynamic points, the rack's centre.
 
 The design ride height is where the hardpoints describe the car; at rest on
 its tyres (`set_vehicle_equilibrium`) a car stands a few millimetres from
-it. An axle of simple corners in a car of simple corners only gives its
-springs' top mounts as its point, its wheels hanging below them (as before
-task 8.1; the setup procedure of task 8.4 will place such a car like the
-others).
+it. An axle's `wheel_centre` is its wheel centre whatever its suspension: a
+simple corner's top mount is above it by its spring's length under its load
+(task 8.3; until then a car of simple corners only gave its top mounts).
 
 ## Left and right
 

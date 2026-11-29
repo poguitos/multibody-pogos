@@ -34,7 +34,8 @@ its lag; in brackets, the values before 7.4; the sports car and the
 hatchback again on 26 November, after task 7.6 set their springs to hold
 them at rest where they start, in brackets the values before; every scenario
 again on 28 November, after task 8.1 moved the chassis frame's origin, with
-no change in the digits shown but for `sedan-modes`):
+no change in the digits shown but for `sedan-modes`; the sedan's again on 29
+November, after task 8.3 placed it at rest):
 
 | Scenario | 1e-12 change, over the tolerance | 1e-6 change, over the tolerance |
 |---|---|---|
@@ -43,19 +44,20 @@ no change in the digits shown but for `sedan-modes`):
 | bushed-pendulum | 1.7e-4 | 177 |
 | hmmwv-joints | 6.0e-5 | 60 |
 | hmmwv-bushings | 2.4e-4 | 60 |
-| sedan-drive | 9.9e-4 (9.9e-4; 1.0e-3 before task 7.3) | 992 (996) |
-| sedan-modes | 7.7e-3 (1.0e-2 before task 8.1; 1.4e-2; 1.0e-2 before task 7.3; 5.1e-3 before the mirror of task 7.1) | 67 (30) |
+| sedan-drive | 2.6e-2 (9.9e-4 before task 8.3) | 26100 (992) |
+| sedan-modes | 5.3e-4 (7.7e-3 before task 8.3; 1.0e-2 before task 8.1; 1.4e-2; 1.0e-2 before task 7.3; 5.1e-3 before the mirror of task 7.1) | 67 (30) |
 | sports-car-turn | 1.1e-2 (4.6e-4) | 10800 (463) |
 | hatchback-brake | 3.1e-3 (4.1e-4) | 3110 (407) |
-| sedan-rough-road | 6.1e-4 (6.1e-4) | 610 (611) |
+| sedan-rough-road | 8.0e-4 (6.1e-4 before task 8.3) | 802 (610) |
 | wishbone-sweep | 6.8e-4 | 682 |
 | lap-oval | 4.2e-5 | 41 |
 
 A relative change of 1e-12 in one physical parameter (gravity; for the
 analyses a hardpoint or the friction) stands for what rounding differences
-between compilers do: it moves no channel by more than 1.1 percent of the
-tolerance (the sports car's vertical speed, since task 7.6 small because it
-starts at rest, so that its tolerance is small too). A change of 1e-6 moves every scenario by 41 times the tolerance or
+between compilers do: it moves no channel by more than 2.6 percent of the
+tolerance (the sedan's vertical speed, since task 8.3 small because it
+starts at rest, so that its tolerance is small too; the sports car's, for
+the same reason, 1.1 percent). A change of 1e-6 moves every scenario by 41 times the tolerance or
 more. A channel that is zero but for rounding throughout a scenario (a
 symmetric car's roll going straight) would have a tolerance of rounding
 itself; scenarios avoid them (the rough road's car steers for that reason).

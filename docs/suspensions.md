@@ -90,10 +90,9 @@ and z_i each moving part's mass and the height of its centre of mass. The
 spring's free length follows, on a `spring_curve` the one at which the curve
 gives F at the unit's length there. `set_vehicle_equilibrium` then puts every
 corner at its design position, the chassis raised and pitched so that each
-wheel centre is at its tyre's loaded radius; a mixed car's simple corners
-are mounted where their wheel centres too are at Z = 0 there. A car of
-simple corners only keeps its earlier placement (its regression scenarios
-start there).
+wheel centre is at its tyre's loaded radius. A simple corner's top mount is
+above its wheel centre by its spring's length under its load, so that its
+wheel centre too is at its axle's point there (task 8.3, for every car).
 
 The motion ratio's sign: the unit's rate of extension per unit of wheel
 rise, negative for a unit that shortens in bump.
