@@ -338,6 +338,17 @@ TEST_CASE("Suspensions: each linkage car is placed at rest, its springs holding 
     std::vector<Layout> cars = layouts();
     cars.push_back({"sports car", VehicleTemplate::SportsCar(), 0});
     cars.push_back({"hatchback", VehicleTemplate::FWDHatchback(), 0});
+    // Right corners of their own (task 8.1): each spring set by its own
+    // corner's motion (task 8.5; with the left's, the first began at 63 m/s^2).
+    VehicleTemplate own = VehicleTemplate::SportsCar();
+    own.front_axle.dwb_right = own.front_axle.dwb.mirrored();
+    own.front_axle.dwb_right->spring_arm.y() += 0.06;
+    own.front_axle.dwb_right->spring_chassis.y() += 0.02;
+    cars.push_back({"sports car, its front right coil-over further in", own, 0});
+    own = VehicleTemplate::FWDHatchback();
+    own.front_axle.mcpherson_right = own.front_axle.mcpherson.mirrored();
+    own.front_axle.mcpherson_right->strut_top.y() += 0.03;
+    cars.push_back({"hatchback, its front right strut leaning further", own, 0});
     for (const Layout& l : cars) {
         kernel::System sys;
         const Vehicle vh = build_vehicle(sys, l.tmpl, ModelOptions::rolling_chassis());

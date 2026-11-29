@@ -335,6 +335,17 @@ struct AxleConfig {
     /// The axle's centre: midway between its wheel centres.
     Vec3 axle_centre() const { return 0.5 * (centre(false) + centre(true)); }
 
+    /// True when the right corner's geometry is given, not the left's mirror
+    /// image: its wheel centre, or its suspension's table.
+    bool right_given() const
+    {
+        return wheel_centre_right.has_value()
+            || (suspension_type == SuspensionType::DoubleWishbone && dwb_right.has_value())
+            || (suspension_type == SuspensionType::McPherson && mcpherson_right.has_value())
+            || (suspension_type == SuspensionType::FiveLink && five_link_right.has_value())
+            || (suspension_type == SuspensionType::TrailingArm && trailing_arm_right.has_value());
+    }
+
     /// Move the axle so that its left wheel centre is at `wc`: the wheel
     /// centres and every table (right ones included) by the same amount.
     AxleConfig& move_to(const Vec3& wc);

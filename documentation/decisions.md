@@ -91,6 +91,7 @@ and the journal entry of the work refers to them by number
 | D78 | The Vehicle: one handle that owns its drive and brakes, connected in one call, placed again exactly; VehicleModel, VehicleHandle and VehicleParams removed; what a model has chosen by ModelOptions | 29 Nov 2026 | In force, task 8.3 (part 2) |
 | D79 | Fidelity of suspension and tyres: a function from one specification to a simpler one; simple corners with the linkage's wheel rate by virtual work and the car's mass properties kept; a linear tyre about the axle's load | 29 Nov 2026 | In force, task 8.3 (part 3) |
 | D80 | Setup: targets in the car, solved on request; adjustments as lengths in the constraints, found by the assembly (spring units' lengths held) and the statics; ride heights at two points, a roll, one cross weight; the bars set to carry nothing | 29 Nov 2026 | In force, task 8.4 |
+| D81 | Diagnostics of a car from its specification: freedoms counted and expected, masses, link lengths as designed and as set up, the angles that can toggle, wheel rates along the travel, the sides compared; what is probably not meant as warnings with codes | 29 Nov 2026 | In force, task 8.5 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -4062,3 +4063,40 @@ and the journal entry of the work refers to them by number
   - `simplified` gives a simple car the full car's setup through its seats.
 - **Record.** Journal: Phase 8, the setup procedure; `docs/setup.md`,
   `tests/vehicle/test_setup.cpp`.
+
+## D81. Diagnostics of a car from its specification: freedoms counted and expected, masses, link lengths as designed and as set up, the angles that can toggle, wheel rates along the travel, the sides compared; what is probably not meant as warnings with codes
+
+- **Context.** Task 8.5: "constraint count, mass roll-up, link lengths, joint
+  angles, left-right symmetry", and from 8.3 each corner's wheel rate, with a
+  warning when it falls or is not positive: the example pushrod corner had
+  stood in the library, with a negative rate, since 7.6.
+- **Decision.**
+  - **One report from a specification** (`diagnose`): the model is built and
+    placed for it, the mechanism's motion taken at the design position. It
+    refuses nothing: what is probably not meant is a warning with a code, and
+    a car that cannot be built or does not stand is the builder's error.
+  - **Freedoms are compared with what they should be**, by the suspensions and
+    the steering: a count alone says nothing to a reader.
+  - **Angles where one part turns another** (a spring on its lever, a pushrod
+    on its rocker, an arm on the kingpin, a tie rod on its steering arm), since
+    it is there that a corner toggles; a warning within 15 degrees of it. For
+    every suspension, five-links too, the fastest turn of any body per wheel
+    travel, which grows without bound near any toggle (warning at 50 rad/m; a
+    0.3 m arm turns at 3).
+  - **Wheel rates at -20, 0 and +20 mm**, by the virtual work that 8.3 used, now
+    one function for both. Not positive, or lower in bump by more than a
+    tenth: a warning. A solid axle's are in heave.
+  - **The sides** are compared point by point, with the size of each
+    difference, the adjustments and the loads at rest included.
+- **Alternatives.**
+  - Refusing such cars in the builder: a rate that falls on purpose, or a
+    corner near its stop, is a car someone may want to look at.
+  - A condition number of the constraints in place of angles: one number for
+    everything, and no part to look at.
+- **Consequences.**
+  - Writing the symmetry check showed that **a right corner of its own got the
+    left one's spring** since 8.1: length and force at the design from the
+    left's motion. A car with its right coil-over 60 mm further in began at 63
+    m/s^2; with its own motion, as the others.
+- **Record.** Journal: Phase 8, diagnostics; `mbd/vehicle/diagnostics.hpp`,
+  `tests/vehicle/test_diagnostics.cpp`.

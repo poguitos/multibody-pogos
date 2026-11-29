@@ -10,6 +10,7 @@
 
 #include "mbd/forces/simple_tyres.hpp"
 #include "mbd/kernel/algorithms.hpp"
+#include "mbd/vehicle/diagnostics.hpp"
 #include "mbd/vehicle/vehicle.hpp"
 
 namespace mbd {
@@ -83,40 +84,27 @@ std::shared_ptr<const TyreModel> linear_tyre(const TyreModel& tyre, Real Fz)
 
 /// Axle `a` (0 front, 1 rear) of `spec` as simple corners, from the full car
 /// built of it.
+/// (`spec` and the car at the design: without its setup's adjustments).
 AxleConfig simple_axle(const VehicleTemplate& spec, const Vehicle& full, int a)
 {
     const AxleConfig& ax = a == 0 ? spec.front_axle : spec.rear_axle;
     MBD_THROW_IF(ax.suspension_type == SuspensionType::SolidAxle,
                  std::string("MBD-V012: simplified: the ") + (a == 0 ? "front" : "rear")
                      + " axle is a solid axle, whose wheels cannot be modelled as simple corners that move apart");
-    const VehicleCorner& c = full.corners[static_cast<std::size_t>(2 * a)];
+    MBD_THROW_IF(ax.right_given(),
+                 std::string("MBD-V012: simplified: the ") + (a == 0 ? "front" : "rear")
+                     + " axle has a right corner of its own, and simple corners are one another's mirror images");
     const Real load = full.design_tyre_load[static_cast<std::size_t>(a)];
     const TyreBody tyre = ax.tyre_body();
     const Real radius = tyre.free_radius - load / tyre.vertical_stiffness;
-    TyreInput at_rest;
-    at_rest.Fz = load;
-    at_rest.Vcx = 0.0;
-    const Real overturning = (tyre.side == TyreSide::Right ? -1.0 : 1.0) * ax.make_tyre()->evaluate(at_rest).Mx;
-
-    // The tyre load that holds the corner at a wheel travel z, by virtual work
-    // (design_spring_force's equation, for the load), and its slope at 0 by
-    // the five-point formula: over 2 mm, whose error is h^4 / 30 times the
-    // fifth derivative, far below the sixth digit on any suspension.
-    const auto tyre_load = [&](Real z) {
-        const detail::CornerMotion m = detail::corner_motion(spec, a, radius, z);
-        const Real F = c.spring->law(m.spring_length[0], 0.0).force;
-        return (g_accel * m.weight_rate - F * m.spring_rate[0] - overturning * m.camber_rate[0]) / m.contact_rate[0];
-    };
     const detail::CornerMotion design = detail::corner_motion(spec, a, radius);
-    const Real h = 2e-3;
-    const Real slope = (tyre_load(-2.0 * h) - 8.0 * tyre_load(-h) + 8.0 * tyre_load(h) - tyre_load(2.0 * h)) / (12.0 * h);
     const Real per_contact = 1.0 / design.contact_rate[0];
     const Real ratio = design.spring_rate[0] * per_contact;
     const Real damping = ax.damper_curve.is_zero() ? ax.c_damper : ax.damper_curve.slope(0.0);
 
     AxleConfig s = ax;
     s.suspension_type = SuspensionType::Simple;
-    s.k_spring = slope * per_contact;
+    s.k_spring = detail::wheel_rate_at(spec, full, a, 0, 0.0);
     MBD_THROW_IF(!(s.k_spring > 0.0), std::string("MBD-V012: simplified: the ") + (a == 0 ? "front" : "rear")
                                           + " suspension's wheel rate is not positive (" + std::to_string(s.k_spring)
                                           + " N/m): a simple corner cannot stand for it");
@@ -156,9 +144,14 @@ VehicleTemplate simplified(const VehicleTemplate& spec, const ModelOptions& opti
     const Vehicle full = build_vehicle(full_sys, spec, ModelOptions::rolling_chassis());
     VehicleTemplate t = spec;
     const std::array<AxleConfig*, 2> axles{{&t.front_axle, &t.rear_axle}};
+    VehicleTemplate design = spec;
+    design.front_axle.shims = design.front_axle.shims.at_design();
+    design.rear_axle.shims = design.rear_axle.shims.at_design();
+    kernel::System design_sys;
+    const Vehicle at_design = build_vehicle(design_sys, design, ModelOptions::rolling_chassis());
     for (int a = 0; a < 2; ++a) {
         const std::size_t i = static_cast<std::size_t>(a);
-        if (corners[i]) *axles[i] = simple_axle(spec, full, a);
+        if (corners[i]) *axles[i] = simple_axle(design, at_design, a);
         if (tyres[i]) {
             axles[i]->tyre_model = linear_tyre(*given[i]->make_tyre(), full.design_tyre_load[i]);
         }
@@ -211,9 +204,9 @@ VehicleTemplate simplified(const VehicleTemplate& spec, const ModelOptions& opti
                 const Real travel = (ch.q_WB.conjugate() * (u.p_WB - ch.p_WB)).z() - ax.centre(k % 2 == 1).z()
                                   + (standing - centre);
                 const Real unsprung = (ax.wheel_mass + ax.carrier_mass) * g_accel;
-                const Real at_design = (full.design_tyre_load[k / 2] - unsprung) / ax.k_spring;
+                const Real before = (full.design_tyre_load[k / 2] - unsprung) / ax.k_spring;
                 const Real now = (load - unsprung) / ax.k_spring;
-                ax.shims.spring_seat[k % 2].setup = now - at_design - travel;
+                ax.shims.spring_seat[k % 2].setup = now - before - travel;
             }
             for (std::size_t a = 0; a < 2; ++a) {
                 if (corners[a]) axles[a]->shims.bar = given[a]->shims.bar;

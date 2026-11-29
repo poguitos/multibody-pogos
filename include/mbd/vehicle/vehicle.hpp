@@ -308,7 +308,7 @@ struct Vehicle {
     ///
     /// A car whose setup differs from its design (AxleShims, task 8.4) does
     /// not stand there: it is assembled from that position (assemble) and
-    /// settled (settle).
+    /// settled (settle). A car with a right wheel centre of its own is settled.
     void place(kernel::Simulator& sim) const;
 
     /// Close the car's linkages with its setup's lengths (task 8.4, D51): from
@@ -471,6 +471,9 @@ struct CornerMotion {
     /// sum of m_i dz_i/dt over the moving bodies: the rate at which their
     /// weight does work, over g [kg].
     Real weight_rate{0.0};
+    /// The fastest turn of any of the corner's bodies [rad/m], the wheels'
+    /// spins left out.
+    Real largest_turn{0.0};
 };
 
 /// The motion of axle `axle`'s left corner (0 front, 1 rear; or of a solid
@@ -479,8 +482,8 @@ struct CornerMotion {
 /// MBD-V003 when the mechanism does not solve or its spring unit does not
 /// move with the wheel.
 /// With `travel` [m], at that rise of the wheel centre from its design
-/// position.
-CornerMotion corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel = 0.0);
+/// position; with `side` 1 the right corner (a solid axle is one).
+CornerMotion corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel = 0.0, int side = 0);
 
 /// The force (pushing apart, [N]) each spring unit must carry for the
 /// corner to rest at its design position with each tyre carrying

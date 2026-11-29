@@ -127,6 +127,16 @@ the car) and a setup thickness. Their difference is a length in the model.
 `setup` holds what the car is to be set up to, and `solve_setup` finds the
 adjustments that meet it ([setup](setup.md), task 8.4).
 
+## Looking a car over
+
+`diagnose(spec)` (`mbd/vehicle/diagnostics.hpp`, task 8.5, D81) builds the car
+and reports, as a table, its model's freedoms against what they should be, its
+masses, every link's length as designed and as set up, the angles at which
+its parts could toggle, its wheel rates at travels of -20, 0 and +20 mm with
+the ride and hop frequencies and damping they give, and whatever differs
+between its left and right sides. What is probably not meant comes first, as
+warnings (MBD-V014 to V017).
+
 ## How it was checked
 
 - **Each path reads what it writes and holds a value of its own.** On a

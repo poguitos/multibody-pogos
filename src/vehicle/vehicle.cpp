@@ -503,7 +503,8 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
         if (ax.suspension_type == SuspensionType::Simple) continue;
         const Real load = vh.design_tyre_load[static_cast<std::size_t>(a)];
         const TyreBody tyre = ax.tyre_body();
-        const detail::CornerMotion m = detail::corner_motion(tmpl, a, tyre.free_radius - load / tyre.vertical_stiffness);
+        const Real radius = tyre.free_radius - load / tyre.vertical_stiffness;
+        const detail::CornerMotion m = detail::corner_motion(tmpl, a, radius);
         // The left tyre's overturning moment at rest, as the tyre on its
         // wheel evaluates it there (no slip, no inclination, no speed),
         // mirrored when its parameters describe a right tyre.
@@ -519,8 +520,18 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
         for (int i = 0; i < m.sides; ++i) contacts += m.contact_rate[static_cast<std::size_t>(i)];
         for (int s = 0; s < 2; ++s) {
             const std::size_t k = static_cast<std::size_t>(std::min(s, m.sides - 1));
-            detail::add_spring_unit(sys, ax, vh.corners[2 * a + s], force, m.spring_length[k],
-                                    ax.shims.spring_seat[static_cast<std::size_t>(s)].change());
+            const Real seat = ax.shims.spring_seat[static_cast<std::size_t>(s)].change();
+            if (s == 1 && ax.right_given() && m.sides == 1) {
+                // A right corner of its own (task 8.1): its own motion, its
+                // tyre's overturning moment the left one's mirror image. (Until
+                // task 8.5 it was given the left's length and force.)
+                const detail::CornerMotion r = detail::corner_motion(tmpl, a, radius, 0.0, 1);
+                detail::add_spring_unit(sys, ax, vh.corners[2 * a + 1],
+                                        detail::design_spring_force(r, load, -overturning), r.spring_length[0], seat);
+                vh.corners[2 * a + 1].unsprung_mass = r.weight_rate / r.contact_rate[0];
+                continue;
+            }
+            detail::add_spring_unit(sys, ax, vh.corners[2 * a + s], force, m.spring_length[k], seat);
             vh.corners[2 * a + s].unsprung_mass = m.weight_rate / contacts;
         }
         if (ax.arb_links.enabled && options.anti_roll_bars && (ax.k_arb > 0.0 || ax.c_arb > 0.0)) {
@@ -685,6 +696,8 @@ void Vehicle::place(kernel::Simulator& sim) const
     if (spec.front_axle.shims.changed() || spec.rear_axle.shims.changed()) {
         (void)assemble(sim);
         (void)settle(sim);
+    } else if (spec.front_axle.wheel_centre_right || spec.rear_axle.wheel_centre_right) {
+        (void)settle(sim);   // the placement is of the left wheel centres
     }
     start(sim);
 }

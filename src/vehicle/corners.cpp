@@ -2,6 +2,7 @@
 // their mechanisms, the anti-roll bar on drop links, their motion at the
 // design position, and the spring units set from it by virtual work.
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -513,7 +514,8 @@ CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int
     return rig;
 }
 
-detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel)
+detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel,
+                                           int side)
 {
     // The design position is that of the hardpoints: without the setup's
     // adjustments, which move the car from it.
@@ -521,7 +523,7 @@ detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle
     design.front_axle.shims = design.front_axle.shims.at_design();
     design.rear_axle.shims = design.rear_axle.shims.at_design();
     kernel::System sys;
-    const CornerRig rig = build_corner_rig(sys, design, axle == 0 ? 0 : 2);
+    const CornerRig rig = build_corner_rig(sys, design, 2 * axle + side);
     Kinematics k(sys);
     MBD_THROW_IF(!k.solve(50, 1e-12),
                  "MBD-V003: corner_motion: the corner's mechanism does not close at its design position");
@@ -567,6 +569,9 @@ detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle
         if (b == rig.chassis_body) continue;
         const RigidBodyInertia& I = sys.model.inertia[static_cast<std::size_t>(b)];
         out.weight_rate += I.mass * rate(kernel::Marker{b, Transform3::FromTranslation(I.com_B)}).z();
+        bool wheel = false;
+        for (const VehicleCorner& c : rig.corners) wheel = wheel || b == c.wheel_body;
+        if (!wheel) out.largest_turn = std::max(out.largest_turn, kernel::body_state(data, b).w_WB.norm());
     }
     MBD_THROW_IF(!(std::abs(springs) > 1e-6),
                  "MBD-V003: corner_motion: the spring unit does not move with the wheel (motion ratio "

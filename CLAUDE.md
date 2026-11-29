@@ -111,7 +111,9 @@ aerodynamics is `ModelOptions::rolling_chassis()`, the tests' simple car
 corners and linear tyres derived from the full ones). Task 8.4 is done (D80,
 the author's answers: `docs/setup.md`, `mbd/vehicle/setup.hpp`, targets in
 the car, `solve_setup` on request, adjustments as lengths in the
-constraints). Task 8.5, diagnostics, is next. Conda environments for the project pin
+constraints). Task 8.5 is done (D81: `diagnose`,
+`mbd/vehicle/diagnostics.hpp`, warnings MBD-V014 to V017). Task 8.6,
+reference cars, is next. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

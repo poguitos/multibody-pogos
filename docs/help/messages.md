@@ -1180,7 +1180,8 @@ c_damper) only; a spring or damper curve, stops or a top mount need a linkage`
 not have` (or a brake system) / `simplified: the <front, rear> axle is a solid
 axle, whose wheels cannot be modelled as simple corners that move apart` /
 `simplified: the <front, rear> suspension's wheel rate is not positive` (or its
-unsprung mass is below its wheels') / `build_vehicle: the <front, rear> axle's
+unsprung mass is below its wheels') / `simplified: the <front, rear> axle has a
+right corner of its own, and simple corners are one another's mirror images` / `build_vehicle: the <front, rear> axle's
 anti-roll bar (k_arb) would act between a solid axle and itself; give it drop
 links (arb_links)` / `Vehicle::connect: the vehicle is connected to this
 simulator already` / `Vehicle::connect: the vehicle is connected to another
@@ -1224,6 +1225,54 @@ approached further: ...`
   with what was asked, and remember that toe is positive towards the car's
   centre line and camber when the wheel's top leans away from it. For targets
   that depend on each other, leave one out, or check the ride height points.
+
+### MBD-V014
+
+`<corner>: the wheel rate at a travel of <z> mm is <k> N/m: the spring does not
+hold the corner there` / `<corner>: the wheel rate falls in bump, from <k> to <k>
+N/m over 20 mm` (a warning of `diagnose`)
+
+- **Means:** the tyre load that holds the corner (by virtual work) falls as the
+  wheel rises, or rises much less than at the design position: the motion
+  ratio falls faster than the spring's force rises, usually a rocker or an
+  inclined spring whose lever shortens in bump. The car may still stand, on
+  its tyres' sideways hold (task 8.3's example pushrod did).
+- **What to do:** look at the spring's and the pushrod's levers (the angles in
+  the same report); a lever that grows in bump needs its point on the other
+  side of the pivot. A rate that falls on purpose is no fault.
+
+### MBD-V015
+
+`the model has <n> degrees of freedom where its suspensions and its steering
+give <m>` (a warning of `diagnose`)
+
+- **Means:** the built model's freedoms are not 6 for the chassis, a travel and
+  a spin for each wheel, and the steering column's: a corner whose links do
+  not determine its motion (two links in one line), or determine it twice.
+- **What to do:** look at the corner's hardpoints for points that coincide or
+  links that are parallel and should not be.
+
+### MBD-V016
+
+`<corner>: <the one> to <the other>: <angle> degrees: near a toggle` / `<corner>: a
+body of the corner turns by <w> rad per metre of wheel travel` / `<corner>: the
+corner does not move to a wheel travel of <z> mm: <why>` (warnings of `diagnose`)
+
+- **Means:** two parts of a corner are so nearly in line that the one hardly
+  turns the other any more, or the corner's travel ends within 20 mm of its
+  design position.
+- **What to do:** check the points named; a pushrod's and a spring's line
+  should be well across their levers.
+
+### MBD-V017
+
+`<corner>: carries <F> N at rest and a sprung mass of <m> kg: the car does not
+stand on this wheel` (a warning of `diagnose`)
+
+- **Means:** the centre of mass is so far out, or the setup such, that a wheel
+  is not loaded at rest.
+- **What to do:** check the chassis's centre of mass, the lumped masses and the
+  spring seats.
 
 ## I: files
 

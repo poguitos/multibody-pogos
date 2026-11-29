@@ -57,6 +57,7 @@ add_library(multibody_core
     vehicle/vehicle_fields.cpp
     vehicle/simplified.cpp
     vehicle/setup.cpp
+    vehicle/diagnostics.cpp
     vehicle/wheel.cpp
     analysis/position_kinematics.cpp
     analysis/bicycle_model.cpp
