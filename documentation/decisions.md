@@ -90,6 +90,7 @@ and the journal entry of the work refers to them by number
 | D77 | Task 8.3's shape, by the author's three answers: a Vehicle that owns its parts in the caller's System; fidelity as build options with derived models; one placement for every car, the axle's point the wheel centre | 29 Nov 2026 | In force, task 8.3 (part 1: the placement) |
 | D78 | The Vehicle: one handle that owns its drive and brakes, connected in one call, placed again exactly; VehicleModel, VehicleHandle and VehicleParams removed; what a model has chosen by ModelOptions | 29 Nov 2026 | In force, task 8.3 (part 2) |
 | D79 | Fidelity of suspension and tyres: a function from one specification to a simpler one; simple corners with the linkage's wheel rate by virtual work and the car's mass properties kept; a linear tyre about the axle's load | 29 Nov 2026 | In force, task 8.3 (part 3) |
+| D80 | Setup: targets in the car, solved on request; adjustments as lengths in the constraints, found by the assembly (spring units' lengths held) and the statics; ride heights at two points, a roll, one cross weight; the bars set to carry nothing | 29 Nov 2026 | In force, task 8.4 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -4001,3 +4002,63 @@ and the journal entry of the work refers to them by number
     8.5.
 - **Record.** Journal: Phase 8, the builder, part 3; `docs/vehicle-data.md`,
   `tests/vehicle/test_simplified.cpp`.
+
+## D80. Setup: targets in the car, solved on request; adjustments as lengths in the constraints, found by the assembly (spring units' lengths held) and the statics; ride heights at two points, a roll, one cross weight; the bars set to carry nothing
+
+- **Context.** Task 8.4: "static equilibrium on the ground, then adjustment
+  to targets: ride heights, corner weights, toe and camber. Shims are applied
+  through the assembly of 3.4 with the installed coordinates held, never as
+  rigid rotations, and the assembled setup can be inspected before any
+  analysis (D51). Done when targets are met to 0.1 mm and 1 N". Three choices
+  were put to the author on 29 November 2026.
+- **Decision** (the author's answers first).
+  - **Targets in the car, solved on request.** `VehicleTemplate::setup` holds
+    them, in the file too; `solve_setup` gives the same car with its
+    adjustments found, and a report. `build_vehicle` never solves.
+  - **Adjusters where the hardware has them.** Camber: a double wishbone's
+    upper arm at its ball joint, a McPherson's top mount, a five-link's two
+    upper links. Toe: the tie rod or toe link. Pushrods; a spring seat on
+    every corner. A trailing arm, a solid axle and a simple corner have the
+    seat only; what a suspension does not have is refused (MBD-V013).
+  - **Ride heights at two points** on the centre line, the ground plane
+    below each axle's middle unless given; the sides by a roll target.
+  - **Corner weights are one number.** The weight, the axles' and the sides'
+    shares are the masses'; the cross weight is what adjustments can change.
+    Four targets would be one target and three consistency conditions.
+  - **An adjustment is a length in a constraint** (a distance's length, a ball
+    joint's or a mount's place), or the spring's free length. The springs'
+    design forces are found without them (`corner_motion` is at the design):
+    an adjustment moves the car from its design, as on a real one.
+  - **The installed coordinate is the spring unit's length**, on every
+    suspension. `Vehicle::assemble` gives the kernel's assembly the linkages
+    alone with each unit's length as a constraint, the chassis and the racks
+    held: it can be looked at before any force acts. `place` assembles and
+    settles a car whose setup differs from its design, and leaves every
+    other car's placement as it was, bit for bit.
+  - **The pad:** steering clamped (the rack's travel prescribed, whatever
+    steers the car), the tyres' deflections at zero, so that they slide, the
+    bars without stiffness; then the bars' links set so that they carry
+    nothing (`shims.bar`).
+  - **Newton's method on the settled car**, each evaluation a car built and
+    settled, the effects by differences, the least change where adjustments
+    are free. Targets that depend on each other are found by the rank.
+- **Alternatives.**
+  - The author's: solving in the builder (an adjustment would change without
+    being asked for), targets as arguments; camber on double wishbones only,
+    or hub shims on arms and axles too; heights at four corners, or at the
+    aerodynamic map's points.
+  - Holding a tree coordinate per suspension (a lower arm's hinge, a five-link's
+    height): tried first. A five-link's free joint is at the car's origin,
+    and its height coordinate is a far point's: the links with it held are
+    nearly singular. The spring's length is one definition for all.
+  - The adjustments as unknowns of the statics, one larger system: faster,
+    and the statics would have to know the vehicle. A full sheet takes 27 to
+    40 settled cars, under a second.
+- **Consequences.**
+  - Five cars, of every suspension, meet full sheets of targets (4 to 12) in 2
+    or 3 iterations; built of the result they stand at them within 0.1 mm, 1
+    N and 1e-5 rad by the test's own measurements, and stay for two seconds.
+  - MBD-V010 (shims refused by the builder) is gone; MBD-V013 is the setup's.
+  - `simplified` gives a simple car the full car's setup through its seats.
+- **Record.** Journal: Phase 8, the setup procedure; `docs/setup.md`,
+  `tests/vehicle/test_setup.cpp`.

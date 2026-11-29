@@ -59,6 +59,7 @@ std::string text = mbd::io::vehicle_to_json(car);      // and vehicle_from_json(
 | `drivetrain` | the simple drivetrain and brakes |
 | `powertrain` | the powertrain with its own states (`docs/powertrain.md`), if the car has it |
 | `brake_system` | the brakes with line pressures (`docs/brakes.md`), if the car has them |
+| `setup` | what the car is set up to (`docs/setup.md`), if anything |
 
 Every key with its unit and range is in the schema, and in the headers
 (`mbd/vehicle/vehicle_template.hpp` and the headers it includes), under the
@@ -69,7 +70,8 @@ like are in revolutions per minute.
 - **A point** is three numbers, `[x, y, z]`.
 - **A choice** is its name in C++: `"DoubleWishbone"`, `"RWD"`.
 - **Infinity**, where a value may be infinite (`bump_travel`,
-  `rebound_travel`, `knee_pressure`: none), is the text `"inf"`.
+  `rebound_travel`, `knee_pressure`: none; a setup target that is not sought),
+  is the text `"inf"`.
 - **A list** of the car's (`chassis.lumped_masses`, `gear_ratios`) has as
   many entries as the car has; `five_link.inner` and `outer` have five.
 - **A symmetric tensor** is an object of `xx`, `yy`, `zz` and the products
@@ -80,8 +82,8 @@ the builder's own messages (area V).
 
 ## What may be left out
 
-- **Features that are off**: `k_arb`, `arb_links`, stops, `top_mount_stiffness`,
-  `shims`, `lumped_masses`, `aero_dClA_dh`, `powertrain.isolator`, the limited
+- **Features that are off**: `setup` and each of its targets, `k_arb`,
+  `arb_links`, stops, `top_mount_stiffness`, `carrier_mass`, `shims`, `lumped_masses`, `aero_dClA_dh`, `powertrain.isolator`, the limited
   slip differential's terms, `brake_system.abs`.
 - **Values that follow from others**: a right table or `wheel_centre_right`
   (the left's mirror image), the aerodynamic points and `rack_centre` (the

@@ -1162,18 +1162,6 @@ finite, a direction must not be zero) / `<path>: '<name>' is not one of
   path with its kind, unit and choices. A point's components are paths of
   their own (`front_axle.wheel_centre.x`).
 
-### MBD-V010
-
-`build_vehicle: a shim stack whose setup thickness differs from its design
-thickness changes a link's length, which the setup procedure of task 8.4
-will apply; it is not written yet`
-
-- **Means:** an axle's shims (`AxleConfig::shims`) were given a setup
-  thickness unlike their design thickness. The change lengthens a link, which
-  only an assembly with the installed coordinates held can apply (task 8.4).
-- **What to do:** until task 8.4, give equal design and setup thicknesses,
-  and move the hardpoint instead.
-
 ### MBD-V011
 
 `build_vehicle: a simple corner has a straight spring and damper (k_spring,
@@ -1211,6 +1199,31 @@ brakes`
   (`VehicleTemplate::powertrain`, `brake_system`), or choose other options;
   connect once, after making the simulator; give a solid axle's bar drop
   links.
+
+### MBD-V013
+
+`<build_vehicle, build_linkage_corner, ...>: a <camber, toe, pushrod>
+adjustment (shims.<...>) is for <the suspensions that have it>` /
+`Vehicle::assemble: the car's linkages do not close with its setup's lengths
+(AxleShims): <the assembly's report>` / `Vehicle::settle: the car does not
+settle: <the statics' report>` / `solve_setup: setup.<target>: the <front, rear>
+axle's suspension has no adjustment for it` / `solve_setup: setup.adjuster_<axle>
+asks for the pushrods, which the <axle> axle does not have` / `solve_setup: the
+targets depend on each other: <m> targets, of which <k> can be met
+independently` / `solve_setup: the targets are not met after <n> iterations:
+<target> <value> for <target's value>; ...` / `solve_setup: the targets cannot be
+approached further: ...`
+
+- **Means:** an adjustment or a setup target that the car cannot have (task 8.4,
+  `docs/setup.md`): its suspension has no such adjuster, the lengths asked for
+  do not let its linkage close, or the targets contradict each other or are
+  out of reach (a camber the arms do not allow, a cross weight that lifts a
+  wheel).
+- **What to do:** for an adjuster, see the table in `docs/setup.md`. For targets
+  out of reach, the message gives each target's nearest value: compare it
+  with what was asked, and remember that toe is positive towards the car's
+  centre line and camber when the wheel's top leans away from it. For targets
+  that depend on each other, leave one out, or check the ride height points.
 
 ## I: files
 

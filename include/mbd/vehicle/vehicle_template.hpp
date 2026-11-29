@@ -175,25 +175,54 @@ struct AntiRollBarLinks {
     AntiRollBarLinks translated(const Vec3& d) const;
 };
 
-/// A stack of shims (task 8.1, D51): its thickness at the design position,
-/// where the hardpoints describe the car, and in the car's setup [m]. The
-/// difference lengthens (or shortens) a link by as much.
+/// A stack of shims, or any adjustment given by a length (task 8.1, D51): its
+/// thickness at the design position, where the hardpoints describe the car,
+/// and in the car's setup [m]. The difference lengthens (or shortens) a link
+/// by as much.
 struct ShimStack {
     Real design{0.0};
     Real setup{0.0};
     Real change() const { return setup - design; }
 };
 
-/// An axle's shims, as the hardware sets them, on its left and right corner:
-/// camber (between a double wishbone's upper ball joint and its arm: the
-/// arm lengthens), toe (the tie rod lengthens) and pushrod (the pushrod
-/// lengthens). Applied through the assembly by the setup procedure of task
-/// 8.4; until then build_vehicle refuses a setup unlike its design
-/// (MBD-V010).
+/// An axle's adjustments, as the hardware sets them, on its left and right
+/// corner (tasks 8.1 and 8.4). They change lengths in the model, and the
+/// assembly and the statics find the car that has them (D51); one that its
+/// suspension does not have is refused (MBD-V013).
 struct AxleShims {
-    std::array<ShimStack, 2> camber{};   ///< Left, right
+    /// Camber: the upper arm of a double wishbone lengthens along itself, at
+    /// its ball joint; a McPherson's top mount moves outward (a camber plate);
+    /// a five-link's two upper links (the third and fourth) lengthen.
+    std::array<ShimStack, 2> camber{};
+    /// Toe: the tie rod (a five-link's toe link) lengthens.
     std::array<ShimStack, 2> toe{};
+    /// The pushrod lengthens (a double wishbone's, SpringLayout::Pushrod).
     std::array<ShimStack, 2> pushrod{};
+    /// The spring's seat moves so as to compress the spring (a simple corner's,
+    /// and any spring unit's): its free length grows by as much.
+    std::array<ShimStack, 2> spring_seat{};
+    /// The anti-roll bar's links: the bar carries nothing where the left wheel
+    /// is this much higher than the right one, from the design position.
+    ShimStack bar{};
+
+    /// True when any setup differs from its design.
+    bool changed() const
+    {
+        for (const std::array<ShimStack, 2>* s : {&camber, &toe, &pushrod, &spring_seat}) {
+            if ((*s)[0].change() != 0.0 || (*s)[1].change() != 0.0) return true;
+        }
+        return bar.change() != 0.0;
+    }
+    /// The same stacks, each set as its design.
+    AxleShims at_design() const
+    {
+        AxleShims d = *this;
+        for (std::array<ShimStack, 2>* s : {&d.camber, &d.toe, &d.pushrod, &d.spring_seat}) {
+            for (ShimStack& k : *s) k.setup = k.design;
+        }
+        d.bar.setup = d.bar.design;
+        return d;
+    }
 };
 
 // ============================================================================
@@ -321,7 +350,7 @@ struct AxleConfig {
     Real axle_mass{60.0};     ///< A solid axle with its hubs, a rod between its wheel centres
     Real rocker_mass{1.5};    ///< A pushrod's rocker, among its three points
 
-    AxleShims shims;          ///< Adjustments (task 8.1)
+    AxleShims shims;          ///< Adjustments (tasks 8.1 and 8.4)
 };
 
 // ============================================================================
@@ -424,6 +453,41 @@ struct ChassisConfig {
 };
 
 // ============================================================================
+// Setup targets
+// ============================================================================
+
+/// What sets an axle's ride height.
+enum class RideHeightAdjuster {
+    SpringSeat,   ///< Its spring seats
+    Pushrod       ///< Its pushrods' lengths (a double wishbone's, SpringLayout::Pushrod)
+};
+
+/// What a car is to be set up to (task 8.4, D80): solve_setup
+/// (mbd/vehicle/setup.hpp) finds the adjustments. A target not given is not
+/// sought. Toe is positive towards the car's centre line, camber when the
+/// wheel's top leans away from it, on both sides; a right wheel's target is
+/// the left one's unless given.
+struct SetupTargets {
+    /// The points whose heights above the road are the ride heights, vehicle
+    /// frame [m]; not given: on the ground plane below each axle's middle, so
+    /// that a ride height of 0 is the design's.
+    std::optional<Vec3> front_point, rear_point;
+    std::optional<Real> ride_height_front, ride_height_rear;   ///< [m]
+    /// The chassis's roll [rad], positive left side up: 0 unless given, once
+    /// a ride height or a cross weight is.
+    std::optional<Real> roll;
+    /// The share of the weight on the front left and the rear right tyre: the
+    /// one thing about the four corner weights that adjustments can change,
+    /// the axles' and the sides' shares being the masses'.
+    std::optional<Real> cross_weight;
+    std::optional<Real> camber_front, camber_front_right, camber_rear, camber_rear_right;   ///< [rad]
+    std::optional<Real> toe_front, toe_front_right, toe_rear, toe_rear_right;               ///< [rad]
+    /// What sets each axle's ride height and share of the cross weight.
+    RideHeightAdjuster adjuster_front{RideHeightAdjuster::SpringSeat};
+    RideHeightAdjuster adjuster_rear{RideHeightAdjuster::SpringSeat};
+};
+
+// ============================================================================
 // Complete vehicle template
 // ============================================================================
 
@@ -440,6 +504,7 @@ struct VehicleTemplate {
     /// data, for a Powertrain and a BrakeSystem made from them.
     std::optional<PowertrainParams> powertrain;
     std::optional<BrakeSystemParams> brake_system;
+    SetupTargets setup;   ///< What solve_setup sets the car up to (task 8.4)
 
     /// The rear axle by default 2.7 m behind the front (each axle's place is
     /// its wheel_centre).

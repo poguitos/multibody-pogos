@@ -38,6 +38,10 @@ struct DoubleWishboneParams {
     // Body masses (small; only needed for inertia construction, not kinematic analysis)
     Real arm_mass{1.0};
     Real upright_mass{5.0};
+
+    // Adjustments (task 8.4), from the points above [m].
+    Real upper_arm_change{0.0};   ///< The upper arm's length, at its ball joint (a camber shim)
+    Real tierod_change{0.0};      ///< The tie rod's length
 };
 
 // ============================================================================

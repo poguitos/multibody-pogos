@@ -42,6 +42,10 @@ struct McPhersonParams {
     // Body masses (for inertia, not critical for kinematics)
     Real arm_mass{1.0};
     Real upright_mass{5.0};
+
+    // Adjustments (task 8.4), from the points above [m].
+    Vec3 top_mount_change{Vec3::Zero()};   ///< The top mount's place (a camber plate); the strut's axis in the upright stays
+    Real tierod_change{0.0};               ///< The tie rod's length
 };
 
 // ============================================================================

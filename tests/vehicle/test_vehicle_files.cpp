@@ -137,6 +137,13 @@ VehicleTemplate everything()
     t.brake_system = BrakeSystemParams{};
     t.brake_system->knee_pressure = 4e6;
     t.brake_system->abs = true;
+    t.setup.ride_height_front = 0.01;
+    t.setup.ride_height_rear = 0.02;
+    t.setup.roll = 0.001;
+    t.setup.cross_weight = 0.5;
+    t.setup.camber_front = t.setup.camber_rear = -0.02;
+    t.setup.toe_front = t.setup.toe_rear = 0.002;
+    t.setup.adjuster_front = t.setup.adjuster_rear = RideHeightAdjuster::Pushrod;
     for (const auto& [path, value] : parameter_values(t)) set_parameter(t, path, value);
     return t;
 }
@@ -501,8 +508,9 @@ TEST_CASE("Vehicle files: what a car needs and its file does not give is refused
         "chassis.lumped_masses.inertia.yy", "chassis.lumped_masses.inertia.zz", "chassis.lumped_masses.inertia.xy",
         "chassis.lumped_masses.inertia.xz", "chassis.lumped_masses.inertia.yz", "chassis.aero_dClA_dh", "axle.k_arb",
         "axle.c_arb", "axle.carrier_mass", "axle.arb_links", "axle.arb_links.enabled", "axle.top_mount_stiffness", "axle.shims",
-        "axle.shims.camber", "axle.shims.toe", "axle.shims.pushrod", "axle.shims.side", "axle.shims.side.design",
-        "axle.shims.side.setup", "powertrain", "brake_system", "powertrain.engine.max_power",
+        "axle.shims.camber", "axle.shims.toe", "axle.shims.pushrod", "axle.shims.spring_seat", "axle.shims.side",
+        "axle.shims.side.design", "axle.shims.side.setup", "axle.shims.bar", "axle.shims.bar.design",
+        "axle.shims.bar.setup", "powertrain", "brake_system", "powertrain.engine.max_power",
         "powertrain.centre_viscous", "powertrain.lsd_viscous", "powertrain.lsd_preload", "powertrain.lsd_ramp",
         "powertrain.isolator", "powertrain.isolator.stiffness", "brake_system.abs", "brake_system.knee_pressure",
         // follow from others
@@ -530,7 +538,7 @@ TEST_CASE("Vehicle files: what a car needs and its file does not give is refused
             if (c == ']') in = false;
         }
         for (const char* side : {".left", ".right"}) {
-            for (const char* stack : {".shims.camber", ".shims.toe", ".shims.pushrod"}) {
+            for (const char* stack : {".shims.camber", ".shims.toe", ".shims.pushrod", ".shims.spring_seat"}) {
                 const std::size_t at = out.find(std::string(stack) + side);
                 if (at != std::string::npos) out.replace(at, std::string(stack).size() + std::string(side).size(), ".shims.side");
             }
@@ -551,6 +559,8 @@ TEST_CASE("Vehicle files: what a car needs and its file does not give is refused
             if (any.rfind(std::string("axle.") + table, 0) == 0) return true;
         }
         if (any.rfind("drivetrain.", 0) == 0) return true;
+        // Targets: each is sought only if given.
+        if (any == "setup" || any.rfind("setup.", 0) == 0) return true;
         return may_be_left_out.count(any) != 0;
     };
 

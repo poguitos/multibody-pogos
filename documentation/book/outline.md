@@ -382,6 +382,9 @@ for bit with the new code first; who owns a part that a force element points
 to, and restarting as a test of knowing one's own state; the wheel rate as
 the slope of a load, and a corner that its spring did not hold in a car
 that stood on its tyres. *J: Phase 8, the builder, parts 1 to 3. D77, D78, D79.*
+The setup: a setup pad in equations, what is clamped, what slides, what is
+disconnected; why four corner weights are one number; installed coordinates
+and whose coordinates they are. *J: Phase 8, the setup procedure. D80.*
 
 Already marked for vehicle analyses (9): the virtual kingpin, the steering
 axis of a five-link as the screw axis of a motion, decided by what is held,

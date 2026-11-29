@@ -119,18 +119,13 @@ rate against its corner's energy, from positions alone (4e-8); a car without
 bump steer settles under a load as the full car does (2.9e-5); cars with it
 within 1.3 %, the moment of their contacts' moving fore and aft.
 
-## Adjustments: shims
+## Adjustments and setup targets
 
-Shims are given as the hardware sets them (D51): each axle's
-`shims.camber`, `shims.toe` and `shims.pushrod`, on the left and right
-corner, each a stack with a design thickness (where the hardpoints describe
-the car) and a setup thickness. Their difference lengthens a link by as
-much: a camber shim the upper arm of a double wishbone (between its ball
-joint and the arm), a toe shim the tie rod, a pushrod shim the pushrod.
-
-Applying a change needs an assembly with the installed coordinates held
-(task 8.4). Until then `build_vehicle` refuses a setup unlike its design
-(MBD-V010) rather than ignore it.
+Adjustments are given as the hardware sets them (D51): each axle's `shims`, a
+stack for each side with a design thickness (where the hardpoints describe
+the car) and a setup thickness. Their difference is a length in the model.
+`setup` holds what the car is to be set up to, and `solve_setup` finds the
+adjustments that meet it ([setup](setup.md), task 8.4).
 
 ## How it was checked
 
@@ -141,8 +136,7 @@ Applying a change needs an assembly with the installed coordinates held
 - Values left out read as the ones used; one point of a right table gives
   the table, and the builder's right corner uses it.
 - Sets apply in order and the built car carries them; refusals name the
-  path (and the nearest), the set, the kind or the choices; shims build when
-  their thicknesses agree and are refused when they do not.
+  path (and the nearest), the set, the kind or the choices.
 - The move to the vehicle frame (part 1): every preset translated back to
   the old origin reproduces the old regression references bitwise or within
   4.8e-5 of their tolerance (the journal of 28 November 2026).

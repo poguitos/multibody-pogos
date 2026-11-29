@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -21,11 +23,21 @@ using namespace mbd;
 
 namespace {
 
-/// A car with something at every kind of path: a lumped mass, gear ratios.
+/// A car with something at every kind of path: a lumped mass, gear ratios,
+/// setup targets (a target not given reads as infinity, which written leaves
+/// it out; a right wheel's then reads as the left's).
 VehicleTemplate example_car()
 {
     VehicleTemplate t = VehicleTemplate::SportsCar();
     t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-1.55, 0.37, 0.45), Mat3::Zero()}};
+    SetupTargets& s = t.setup;
+    s.ride_height_front = s.ride_height_rear = 0.06;
+    s.roll = 0.0;
+    s.cross_weight = 0.5;
+    for (std::optional<Real>* x : {&s.camber_front, &s.camber_front_right, &s.camber_rear, &s.camber_rear_right,
+                                   &s.toe_front, &s.toe_front_right, &s.toe_rear, &s.toe_rear_right}) {
+        *x = 0.01;
+    }
     return t;
 }
 
@@ -131,6 +143,16 @@ TEST_CASE("Parameters: a value left out reads as the one used, and writing it gi
     REQUIRE(t.chassis.inertia.has_value());
     CHECK((*t.chassis.inertia)(0, 2) == -40.0);
     CHECK((*t.chassis.inertia)(2, 0) == -40.0);
+    // A target: the right wheel's is the left's until given; infinity is none.
+    VehicleTemplate u = VehicleTemplate::SportsCar();
+    CHECK(std::isinf(std::get<Real>(get_parameter(u, "setup.camber_front"))));
+    set_parameter(u, "setup.camber_front", -0.04);
+    CHECK(std::get<Real>(get_parameter(u, "setup.camber_front_right")) == -0.04);
+    set_parameter(u, "setup.camber_front_right", -0.03);
+    CHECK(u.setup.camber_front == -0.04);
+    CHECK(u.setup.camber_front_right == -0.03);
+    set_parameter(u, "setup.camber_front_right", std::numeric_limits<Real>::infinity());
+    CHECK_FALSE(u.setup.camber_front_right.has_value());
     // A choice by its name.
     set_parameter(t, "rear_axle.suspension_type", std::string("TrailingArm"));
     CHECK(t.rear_axle.suspension_type == SuspensionType::TrailingArm);
@@ -170,22 +192,25 @@ TEST_CASE("Parameters: refusals name the path, the set, the kind or the choices"
                       ContainsSubstring("MBD-V009") && ContainsSubstring("qualifying"));
 }
 
-TEST_CASE("Parameters: shims are given as the hardware sets them, and refused by the builder until task 8.4",
-          "[vehicle][parameters]")
+TEST_CASE("Parameters: shims are given as the hardware sets them", "[vehicle][parameters]")
 {
-    // Equal design and setup thicknesses build the car as before; a setup
-    // unlike its design changes a link's length, which only the setup
-    // procedure's assembly (task 8.4) can apply: refused with MBD-V010.
+    // Design and setup thicknesses are parameters of their own; their
+    // difference is the change. Equal thicknesses build the car as it was,
+    // whatever they are. (What a change does: task 8.4, test_setup.cpp.)
     VehicleTemplate t = VehicleTemplate::SportsCar();
     set_parameter(t, "front_axle.shims.camber.left.design", 0.004);
     set_parameter(t, "front_axle.shims.camber.left.setup", 0.004);
+    set_parameter(t, "rear_axle.shims.spring_seat.right.design", 0.010);
+    set_parameter(t, "rear_axle.shims.spring_seat.right.setup", 0.010);
     CHECK(t.front_axle.shims.camber[0].change() == 0.0);
-    {
-        kernel::System sys;
-        CHECK_NOTHROW(build_vehicle(sys, t, ModelOptions::rolling_chassis()));
-    }
+    CHECK_FALSE(t.front_axle.shims.changed());
+    kernel::System plain, stacked;
+    const Vehicle a = build_vehicle(plain, VehicleTemplate::SportsCar());
+    const Vehicle b = build_vehicle(stacked, t);
+    CHECK(a.corners[3].spring->params().free_length == b.corners[3].spring->params().free_length);
     set_parameter(t, "front_axle.shims.toe.right.setup", 0.001);
     CHECK(t.front_axle.shims.toe[1].change() == 0.001);
-    kernel::System sys;
-    CHECK_THROWS_WITH(build_vehicle(sys, t, ModelOptions::rolling_chassis()), ContainsSubstring("MBD-V010"));
+    CHECK(t.front_axle.shims.changed());
+    CHECK_FALSE(t.front_axle.shims.at_design().changed());
+    CHECK(t.front_axle.shims.at_design().camber[0].setup == 0.004);
 }

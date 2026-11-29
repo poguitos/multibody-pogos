@@ -52,7 +52,11 @@ struct MultilinkParams {
     Vec3 wheel_center{0.0, 0.75, 0.28};
 
     Real upright_mass{8.0};
+
+    /// Adjustments (task 8.4): each link's length, from its points' [m].
+    std::array<Real, 5> length_change{};
 };
+
 // ============================================================================
 // Handle
 // ============================================================================

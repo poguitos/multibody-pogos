@@ -26,7 +26,7 @@ MultilinkCorner build_multilink_corner(
         sys.constraints.push_back(std::make_shared<Distance>(
             Marker{0, Transform3::FromTranslation(p.inner[i])},
             Marker{ml.upright_body, Transform3::FromTranslation(p.outer[i] - p.wheel_center)},
-            (p.outer[i] - p.inner[i]).norm()));
+            (p.outer[i] - p.inner[i]).norm() + p.length_change[i]));
     }
 
     ml.bump_constraint_idx = sys.constraints.size();
@@ -57,7 +57,7 @@ MultilinkCorner build_multilink_corner_dynamic(
         sys.constraints.push_back(std::make_shared<Distance>(
             Marker{inner_body, Transform3::FromTranslation(p.inner[i])},
             Marker{ml.upright_body, Transform3::FromTranslation(p.outer[i] - p.wheel_center)},
-            (p.outer[i] - p.inner[i]).norm()));
+            (p.outer[i] - p.inner[i]).norm() + p.length_change[i]));
     }
     ml.bump_constraint_idx = 0;   // no bump driver in a dynamic corner
     return ml;

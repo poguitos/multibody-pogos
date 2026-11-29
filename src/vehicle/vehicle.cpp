@@ -163,8 +163,10 @@ std::shared_ptr<AntiRollBar> make_anti_roll_bar(const Vehicle& car, int a)
                        "(arb_links)");
     auto bar = std::make_shared<AntiRollBar>(car.chassis_body, car.upright(2 * a), car.upright(2 * a + 1), ax.k_arb,
                                              ax.c_arb);
-    bar->z_L_ref = ax.centre(false).z();   // an upright's origin is its wheel centre
-    bar->z_R_ref = ax.centre(true).z();
+    // An upright's origin is its wheel centre; the links set (task 8.4), the
+    // bar is untwisted where the left wheel is the stack's change higher.
+    bar->z_L_ref = ax.centre(false).z() + 0.5 * ax.shims.bar.change();
+    bar->z_R_ref = ax.centre(true).z() - 0.5 * ax.shims.bar.change();
     return bar;
 }
 
@@ -214,7 +216,8 @@ VehicleCorner detail::build_simple_corner(
     BodyIndex chassis_body,
     const Vec3& mount_pos_chassis,
     const AxleConfig& axle,
-    const std::string& name)
+    const std::string& name,
+    Real seat)
 {
     VehicleCorner ch;
     ch.type = SuspensionType::Simple;
@@ -236,7 +239,7 @@ VehicleCorner detail::build_simple_corner(
     sys.force_elements.push_back(std::make_shared<LinearSpringDamper>(
         chassis_body, ch.upright_body,
         mount_pos_chassis, Vec3::Zero(),
-        axle.k_spring, axle.c_damper, axle.spring_rest_length));
+        axle.k_spring, axle.c_damper, axle.spring_rest_length + seat));
 
     // Tyre
     auto tire = std::make_shared<FullTireForce>(ch.wheel_body, axle.make_tyre());
@@ -373,20 +376,9 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
     const VehicleTemplate& tmpl = vh.spec;
     sys.model.gravity = iso_gravity();
 
-    // Shims change link lengths through the assembly (task 8.4): not yet.
-    for (const AxleConfig* ax : {&tmpl.front_axle, &tmpl.rear_axle}) {
-        for (const std::array<ShimStack, 2>* stacks : {&ax->shims.camber, &ax->shims.toe, &ax->shims.pushrod}) {
-            for (const ShimStack& s : *stacks) {
-                MBD_THROW_IF(s.change() != 0.0,
-                             "MBD-V010: build_vehicle: a shim stack whose setup thickness differs from its design "
-                             "thickness changes a link's length, which the setup procedure of task 8.4 will apply; "
-                             "it is not written yet");
-            }
-        }
-    }
-
     // What a simple corner has no place for is refused, not ignored (D42).
     for (const AxleConfig* ax : {&tmpl.front_axle, &tmpl.rear_axle}) {
+        detail::check_adjustments(*ax, "build_vehicle");
         MBD_THROW_IF(ax->suspension_type == SuspensionType::Simple
                          && (!ax->spring_curve.is_zero() || !ax->damper_curve.is_zero() || std::isfinite(ax->bump_travel)
                              || std::isfinite(ax->rebound_travel) || ax->top_mount_stiffness != 0.0),
@@ -498,7 +490,7 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
                          - (ax.wheel_mass + ax.carrier_mass) * g_accel;
         const Real length = ax.spring_rest_length - force / ax.k_spring;
         vh.corners[c] = detail::build_simple_corner(sys, vh.chassis_body, cd.wheel_centre + Vec3(0.0, 0.0, length),
-                                                    ax, cd.name);
+                                                    ax, cd.name, ax.shims.spring_seat[cd.is_right ? 1 : 0].change());
         vh.corners[c].design_spring_force = force;
         vh.corners[c].design_spring_length = length;
     }
@@ -527,7 +519,8 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
         for (int i = 0; i < m.sides; ++i) contacts += m.contact_rate[static_cast<std::size_t>(i)];
         for (int s = 0; s < 2; ++s) {
             const std::size_t k = static_cast<std::size_t>(std::min(s, m.sides - 1));
-            detail::add_spring_unit(sys, ax, vh.corners[2 * a + s], force, m.spring_length[k]);
+            detail::add_spring_unit(sys, ax, vh.corners[2 * a + s], force, m.spring_length[k],
+                                    ax.shims.spring_seat[static_cast<std::size_t>(s)].change());
             vh.corners[2 * a + s].unsprung_mass = m.weight_rate / contacts;
         }
         if (ax.arb_links.enabled && options.anti_roll_bars && (ax.k_arb > 0.0 || ax.c_arb > 0.0)) {
@@ -537,6 +530,10 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const M
             RotationalSpringDamperParams tp;
             tp.spring = Curve::linear(ax.k_arb / (r * r));
             tp.damper = Curve::linear(ax.c_arb / (r * r));
+            // The bar's links set (task 8.4): no twist where the left wheel is
+            // the stack's change higher, the halves' angles r times the
+            // wheels' travels, the twist the right half's less the left's.
+            if (ax.shims.bar.change() != 0.0) tp.reference = -r * ax.shims.bar.change();
             const Transform3 along_y = Transform3::FromRotation(detail::rotation_align_z_to(Vec3::UnitY()));
             auto torsion = std::make_shared<RotationalSpringDamper>(vh.corners[2 * a].arb_half_body, along_y,
                                                                     vh.corners[2 * a + 1].arb_half_body, along_y, tp);
@@ -684,6 +681,69 @@ void Vehicle::set_brake(Real pedal)
 
 void Vehicle::place(kernel::Simulator& sim) const
 {
+    put_at_design(sim);
+    if (spec.front_axle.shims.changed() || spec.rear_axle.shims.changed()) {
+        (void)assemble(sim);
+        (void)settle(sim);
+    }
+    start(sim);
+}
+
+kernel::AssemblyReport Vehicle::assemble(kernel::Simulator& sim) const
+{
+    put_at_design(sim);
+    // The car's bodies and constraints alone, with each corner's spring unit
+    // held at its length: two points of a chassis and a corner's part, or of a
+    // rocker's, so a distance (a simple corner's unit is its slider).
+    kernel::System linkage;
+    linkage.model = sim.system.model;
+    linkage.constraints = sim.system.constraints;
+    kernel::AssemblyOptions o;
+    o.hold_joint(linkage.model, chassis_body);
+    for (const VehicleCorner& k : corners) {
+        if (k.type == SuspensionType::Simple) {
+            o.hold_joint(linkage.model, k.upright_body);
+        } else {
+            linkage.constraints.push_back(
+                std::make_shared<kernel::Distance>(k.spring_end1, k.spring_end2, k.design_spring_length));
+        }
+    }
+    // A rack that its command drives is held by it; one that the column
+    // drives is held here.
+    for (std::size_t a = 0; a < 2; ++a) {
+        if (rack_body[a] > 0 && !rack[a]) o.hold_joint(linkage.model, rack_body[a]);
+    }
+    kernel::Simulator closing(linkage);
+    closing.q = sim.q;
+    closing.v.setZero();
+    closing.time = sim.time;
+    const kernel::AssemblyReport r = kernel::assemble(closing, o);
+    MBD_THROW_IF(!r.positions_assembled,
+                 "MBD-V013: Vehicle::assemble: the car's linkages do not close with its setup's lengths (AxleShims):\n"
+                     + r.summary(linkage.model));
+    sim.q = r.q;
+    sim.v.setZero();
+    reset_states(sim);
+    sim.refresh();
+    return r;
+}
+
+kernel::StaticReport Vehicle::settle(kernel::Simulator& sim) const
+{
+    reset_states(sim);
+    start(sim);
+    kernel::StaticOptions o;
+    o.tolerance = 1e-8;
+    const kernel::StaticReport r = kernel::static_equilibrium(sim, o);
+    MBD_THROW_IF(!r.converged, "MBD-V013: Vehicle::settle: the car does not settle:\n" + r.summary(sim.system.model));
+    reset_states(sim);
+    sim.refresh();
+    return r;
+}
+
+/// The analytic placement at the design position (Vehicle::place).
+void Vehicle::put_at_design(kernel::Simulator& sim) const
+{
     const VehicleTemplate& t = spec;
     const kernel::Model& model = sim.system.model;
     sim.q = model.neutral_configuration();
@@ -725,7 +785,6 @@ void Vehicle::place(kernel::Simulator& sim) const
     }
     reset_states(sim);
     sim.refresh();
-    start(sim);
 }
 
 std::pair<DoubleWishboneCorner, std::size_t> build_dwb_for_analysis(

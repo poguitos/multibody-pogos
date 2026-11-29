@@ -46,13 +46,13 @@ McPhersonCorner build_mcpherson_corner(
     sys.constraints.push_back(point_on_line(
         Marker{mc.upright_body, Transform3(detail::rotation_align_z_to(strut_axis),
                                            p.strut_lower - p.wheel_center)},
-        Marker{0, Transform3::FromTranslation(p.strut_top_mount)}));
+        Marker{0, Transform3::FromTranslation(p.strut_top_mount + p.top_mount_change)}));
 
     mc.tierod_constraint_idx = sys.constraints.size();
     sys.constraints.push_back(std::make_shared<Distance>(
         Marker{0, Transform3::FromTranslation(p.tierod_inner)},
         Marker{mc.upright_body, Transform3::FromTranslation(p.tierod_outer - p.wheel_center)},
-        (p.tierod_outer - p.tierod_inner).norm()));
+        (p.tierod_outer - p.tierod_inner).norm() + p.tierod_change));
 
     mc.bump_constraint_idx = sys.constraints.size();
     sys.constraints.push_back(point_height_driver(mc.upright_body, Vec3::Zero(), 2, p.wheel_center.z()));
@@ -88,13 +88,13 @@ McPhersonCorner build_mcpherson_corner_dynamic(
     sys.constraints.push_back(point_on_line(
         Marker{mc.upright_body, Transform3(detail::rotation_align_z_to(strut_axis),
                                            p.strut_lower - p.wheel_center)},
-        Marker{chassis_body, Transform3::FromTranslation(p.strut_top_mount)}));
+        Marker{chassis_body, Transform3::FromTranslation(p.strut_top_mount + p.top_mount_change)}));
 
     mc.tierod_constraint_idx = sys.constraints.size();
     sys.constraints.push_back(std::make_shared<Distance>(
         Marker{tierod_body, Transform3::FromTranslation(p.tierod_inner)},
         Marker{mc.upright_body, Transform3::FromTranslation(p.tierod_outer - p.wheel_center)},
-        (p.tierod_outer - p.tierod_inner).norm()));
+        (p.tierod_outer - p.tierod_inner).norm() + p.tierod_change));
 
     mc.bump_constraint_idx = 0;
     return mc;

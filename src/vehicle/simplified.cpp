@@ -135,6 +135,7 @@ AxleConfig simple_axle(const VehicleTemplate& spec, const Vehicle& full, int a)
     s.bump_travel = s.rebound_travel = std::numeric_limits<Real>::infinity();
     s.top_mount_stiffness = 0.0;
     s.arb_links.enabled = false;
+    s.shims = AxleShims();   // the setup: given to its seats (simplified)
     return s;
 }
 
@@ -187,6 +188,37 @@ VehicleTemplate simplified(const VehicleTemplate& spec, const ModelOptions& opti
         c.com = first / mass;
         const Mat3 J = second - about_origin(mass, c.com);
         c.inertia = 0.5 * (J + J.transpose());
+
+        // A car with a setup stands elsewhere than at its design (task 8.4):
+        // each simple corner's seat is set so that its spring carries, with
+        // the chassis where the full car's is, what the full car's tyre
+        // carries there less the unsprung weight. Its wheel, without camber,
+        // stands at its loaded radius, a little higher than the full car's,
+        // whose cambered wheel's centre is R (1 - cos camber) lower.
+        if (spec.front_axle.shims.changed() || spec.rear_axle.shims.changed()) {
+            kernel::Simulator sim(full_sys);
+            full.place(sim);
+            (void)sim.acceleration(sim.q, sim.v, sim.time);
+            const RigidBodyState& ch = sim.states()[static_cast<std::size_t>(full.chassis_body)];
+            for (std::size_t k = 0; k < 4; ++k) {
+                if (!corners[k / 2]) continue;
+                AxleConfig& ax = *axles[k / 2];
+                const RigidBodyState& u = sim.states()[static_cast<std::size_t>(full.corners[k].upright_body)];
+                const Real load = full.corners[k].tire->get_vertical_force();
+                const TyreBody tyre = ax.tyre_body();
+                const Real standing = tyre.free_radius - load / tyre.vertical_stiffness;
+                const Real centre = u.p_WB.z() - full.corners[k].tire->road->at(u.p_WB.x(), u.p_WB.y()).height;
+                const Real travel = (ch.q_WB.conjugate() * (u.p_WB - ch.p_WB)).z() - ax.centre(k % 2 == 1).z()
+                                  + (standing - centre);
+                const Real unsprung = (ax.wheel_mass + ax.carrier_mass) * g_accel;
+                const Real at_design = (full.design_tyre_load[k / 2] - unsprung) / ax.k_spring;
+                const Real now = (load - unsprung) / ax.k_spring;
+                ax.shims.spring_seat[k % 2].setup = now - at_design - travel;
+            }
+            for (std::size_t a = 0; a < 2; ++a) {
+                if (corners[a]) axles[a]->shims.bar = given[a]->shims.bar;
+            }
+        }
     }
     return t;
 }

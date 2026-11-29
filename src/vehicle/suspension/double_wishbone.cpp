@@ -22,6 +22,14 @@ DwbInertias dwb_inertias(const DoubleWishboneParams& p)
                                             p.tierod_outer - p.wheel_center, Vec3::Zero()})};
 }
 
+/// The upper arm's ball joint in its frame, with the camber shim between it
+/// and the arm (task 8.4): further out along the arm by as much.
+Vec3 upper_ball_joint(const DoubleWishboneParams& p)
+{
+    const Vec3 arm = p.uca_outer - p.uca_pivot;
+    return p.upper_arm_change == 0.0 ? arm : Vec3(arm + p.upper_arm_change * arm.normalized());
+}
+
 } // namespace
 
 Mat3 detail::rotation_align_z_to(const Vec3& target)
@@ -68,7 +76,7 @@ DoubleWishboneCorner build_double_wishbone_corner(
     // Upper ball joint: the UCA's outer point on the upright.
     dwb.coincident_constraint_idx = sys.constraints.size();
     sys.constraints.push_back(std::make_shared<PointCoincidence>(
-        Marker{dwb.uca_body, Transform3::FromTranslation(p.uca_outer - p.uca_pivot)},
+        Marker{dwb.uca_body, Transform3::FromTranslation(upper_ball_joint(p))},
         Marker{dwb.upright_body, Transform3::FromTranslation(p.uca_outer - p.wheel_center)}));
 
     // Tie rod.
@@ -76,7 +84,7 @@ DoubleWishboneCorner build_double_wishbone_corner(
     sys.constraints.push_back(std::make_shared<Distance>(
         Marker{0, Transform3::FromTranslation(p.tierod_inner)},
         Marker{dwb.upright_body, Transform3::FromTranslation(p.tierod_outer - p.wheel_center)},
-        (p.tierod_outer - p.tierod_inner).norm()));
+        (p.tierod_outer - p.tierod_inner).norm() + p.tierod_change));
 
     // Bump prescription: wheel-centre height = wheel_center.z() + t.
     dwb.bump_constraint_idx = sys.constraints.size();
@@ -113,14 +121,14 @@ DoubleWishboneCorner build_double_wishbone_corner_dynamic(
 
     dwb.coincident_constraint_idx = sys.constraints.size();
     sys.constraints.push_back(std::make_shared<PointCoincidence>(
-        Marker{dwb.uca_body, Transform3::FromTranslation(p.uca_outer - p.uca_pivot)},
+        Marker{dwb.uca_body, Transform3::FromTranslation(upper_ball_joint(p))},
         Marker{dwb.upright_body, Transform3::FromTranslation(p.uca_outer - p.wheel_center)}));
 
     dwb.tierod_constraint_idx = sys.constraints.size();
     sys.constraints.push_back(std::make_shared<Distance>(
         Marker{tierod_body, Transform3::FromTranslation(p.tierod_inner)},
         Marker{dwb.upright_body, Transform3::FromTranslation(p.tierod_outer - p.wheel_center)},
-        (p.tierod_outer - p.tierod_inner).norm()));
+        (p.tierod_outer - p.tierod_inner).norm() + p.tierod_change));
 
     dwb.bump_constraint_idx = 0;   // no bump driver in a dynamic corner
     return dwb;

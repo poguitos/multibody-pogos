@@ -13,7 +13,7 @@ agent (plan task H.7, decision D42). Read them before the first change.
 | Design decisions D1 onwards, with context and alternatives | `documentation/decisions.md` |
 | The journal: an entry per task, its index, the template | `documentation/journal/` (`README.md`, `TEMPLATE.md`), raw measurements in `journal/data/` |
 | The book's outline and bibliography | `documentation/book/` |
-| How the program works | `docs/conventions.md`, `docs/kernel.md`, `docs/integrators.md`, `docs/performance.md`, `docs/hmmwv.md`, `docs/python.md`, `docs/model-files.md`, `docs/tyres.md`, `docs/suspensions.md`, `docs/powertrain.md`, `docs/brakes.md`, `docs/aerodynamics.md`, `docs/mass-properties.md`, `docs/vehicle-data.md`, `docs/vehicle-files.md` |
+| How the program works | `docs/conventions.md`, `docs/kernel.md`, `docs/integrators.md`, `docs/performance.md`, `docs/hmmwv.md`, `docs/python.md`, `docs/model-files.md`, `docs/tyres.md`, `docs/suspensions.md`, `docs/powertrain.md`, `docs/brakes.md`, `docs/aerodynamics.md`, `docs/mass-properties.md`, `docs/vehicle-data.md`, `docs/vehicle-files.md`, `docs/setup.md` |
 | The Python interface: the package, its bindings, its tests, its packaging | `python/multibody/`, `python/src/`, `python/tests/` (D52), `pyproject.toml` (D53) |
 | What is validated, against what, and what is not | `docs/validation.md` |
 | Help: how-to guides, troubleshooting, the message catalogue | `docs/help/` |
@@ -108,8 +108,10 @@ written again); part 2 is done (D78: `Vehicle`, `ModelOptions` and
 and `VehicleParams` removed; a test's car without drive, brakes and
 aerodynamics is `ModelOptions::rolling_chassis()`, the tests' simple car
 `tests/support/simple_car.hpp`); part 3 is done (D79: `simplified`, simple
-corners and linear tyres derived from the full ones). Task 8.4, the setup
-procedure, is next. Conda environments for the project pin
+corners and linear tyres derived from the full ones). Task 8.4 is done (D80,
+the author's answers: `docs/setup.md`, `mbd/vehicle/setup.hpp`, targets in
+the car, `solve_setup` on request, adjustments as lengths in the
+constraints). Task 8.5, diagnostics, is next. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

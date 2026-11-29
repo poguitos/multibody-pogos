@@ -802,6 +802,36 @@
                   }
                 }
               }
+            },
+            "spring_seat": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            },
+            "bar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "design": {"type": "number", "description": "[m]"},
+                "setup": {"type": "number", "description": "[m]"}
+              }
             }
           }
         },
@@ -1519,6 +1549,36 @@
                   }
                 }
               }
+            },
+            "spring_seat": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            },
+            "bar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "design": {"type": "number", "description": "[m]"},
+                "setup": {"type": "number", "description": "[m]"}
+              }
             }
           }
         },
@@ -1635,6 +1695,49 @@
           "maximum": 1,
           "description": "[no unit]"
         }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "front_point": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "rear_point": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "ride_height_front": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[m]"},
+        "ride_height_rear": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[m]"},
+        "roll": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "cross_weight": {
+          "anyOf": [{"type": "number", "exclusiveMinimum": 0, "maximum": 1}, {"const": "inf"}],
+          "description": "[no unit]"
+        },
+        "camber_front": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "camber_front_right": {
+          "anyOf": [{"type": "number"}, {"const": "inf"}],
+          "description": "[rad]"
+        },
+        "camber_rear": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "camber_rear_right": {
+          "anyOf": [{"type": "number"}, {"const": "inf"}],
+          "description": "[rad]"
+        },
+        "toe_front": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "toe_front_right": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "toe_rear": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "toe_rear_right": {"anyOf": [{"type": "number"}, {"const": "inf"}], "description": "[rad]"},
+        "adjuster_front": {"enum": ["SpringSeat", "Pushrod"]},
+        "adjuster_rear": {"enum": ["SpringSeat", "Pushrod"]}
       }
     },
     "powertrain": {

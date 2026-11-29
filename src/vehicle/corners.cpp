@@ -47,7 +47,8 @@ VehicleTemplate& VehicleTemplate::translate(const Vec3& d)
     chassis.com += d;
     for (LumpedMass& l : chassis.lumped_masses) l.position += d;
     for (std::optional<Vec3>* p : {&chassis.aero_cop, &chassis.aero_reference_point, &chassis.aero_front_point,
-                                   &chassis.aero_rear_point, &steering.rack_centre}) {
+                                   &chassis.aero_rear_point, &steering.rack_centre, &setup.front_point,
+                                   &setup.rear_point}) {
         if (*p) **p += d;
     }
     return *this;
@@ -219,6 +220,8 @@ DoubleWishboneParams detail::make_dwb_params_for_corner(const AxleConfig& ax, bo
     p.arm_axis = h.arm_axis;
     p.arm_mass = ax.arm_mass;
     p.upright_mass = ax.upright_mass;
+    p.upper_arm_change = ax.shims.camber[right ? 1 : 0].change();
+    p.tierod_change = ax.shims.toe[right ? 1 : 0].change();
     return p;
 }
 
@@ -236,6 +239,8 @@ McPhersonParams detail::make_mcpherson_params_for_corner(const AxleConfig& ax, b
     p.arm_axis = h.arm_axis;
     p.arm_mass = ax.arm_mass;
     p.upright_mass = ax.upright_mass;
+    p.top_mount_change = Vec3(0.0, (right ? -1.0 : 1.0) * ax.shims.camber[right ? 1 : 0].change(), 0.0);
+    p.tierod_change = ax.shims.toe[right ? 1 : 0].change();
     return p;
 }
 
@@ -249,6 +254,8 @@ MultilinkParams detail::make_five_link_params_for_corner(const AxleConfig& ax, b
         p.outer[i] = h.outer[i];
     }
     p.upright_mass = ax.upright_mass;
+    p.length_change[2] = p.length_change[3] = ax.shims.camber[right ? 1 : 0].change();   // the upper links
+    p.length_change[4] = ax.shims.toe[right ? 1 : 0].change();                           // the toe link
     return p;
 }
 
@@ -287,10 +294,29 @@ SolidAxleParams detail::make_solid_axle_params(const AxleConfig& ax)
 // Mechanisms
 // ============================================================================
 
+void detail::check_adjustments(const AxleConfig& ax, const char* where)
+{
+    const auto set = [](const std::array<ShimStack, 2>& s) { return s[0].change() != 0.0 || s[1].change() != 0.0; };
+    const bool linkage = ax.suspension_type == SuspensionType::DoubleWishbone
+                      || ax.suspension_type == SuspensionType::McPherson
+                      || ax.suspension_type == SuspensionType::FiveLink;
+    MBD_THROW_IF(!linkage && set(ax.shims.camber),
+                 std::string("MBD-V013: ") + where + ": a camber adjustment (shims.camber) is for a double wishbone, a "
+                 "McPherson strut or a five-link");
+    MBD_THROW_IF(!linkage && set(ax.shims.toe),
+                 std::string("MBD-V013: ") + where + ": a toe adjustment (shims.toe) is for a double wishbone, a "
+                 "McPherson strut or a five-link");
+    MBD_THROW_IF((ax.suspension_type != SuspensionType::DoubleWishbone || ax.spring_layout != SpringLayout::Pushrod)
+                     && set(ax.shims.pushrod),
+                 std::string("MBD-V013: ") + where + ": a pushrod adjustment (shims.pushrod) is for a double wishbone "
+                 "with a pushrod");
+}
+
 namespace {
 
 void check_layout(const AxleConfig& ax, const char* where)
 {
+    detail::check_adjustments(ax, where);
     MBD_THROW_IF(ax.spring_layout == SpringLayout::Pushrod && ax.suspension_type != SuspensionType::DoubleWishbone,
                  std::string("MBD-V002: ") + where + ": a pushrod (SpringLayout::Pushrod) is for a double wishbone");
 }
@@ -340,7 +366,8 @@ VehicleCorner detail::build_linkage_corner(kernel::System& sys, BodyIndex chassi
                     name + lr + "_rocker");
                 sys.constraints.push_back(std::make_shared<Distance>(at(dwb.lca_body, rod_arm - p.lca_pivot),
                                                                     at(ch.rocker_body, rod_rocker - pivot),
-                                                                    (rod_rocker - rod_arm).norm()));
+                                                                    (rod_rocker - rod_arm).norm()
+                                                                        + ax.shims.pushrod[right ? 1 : 0].change()));
                 ch.spring_end1 = at(chassis, h.pushrod_spring_chassis);
                 ch.spring_end2 = at(ch.rocker_body, unit_rocker - pivot);
             }
@@ -356,7 +383,7 @@ VehicleCorner detail::build_linkage_corner(kernel::System& sys, BodyIndex chassi
             ch.arb_link_body = mc.lca_body;
             ch.arb_link_origin = p.lca_pivot;
             // Along the strut: from the top mount to its lower mount on the upright.
-            ch.spring_end1 = at(chassis, p.strut_top_mount);
+            ch.spring_end1 = at(chassis, p.strut_top_mount + p.top_mount_change);
             ch.spring_end2 = at(mc.upright_body, p.strut_lower - p.wheel_center);
             wheel_name = right ? "mcpherson_wheel_R" : "mcpherson_wheel_L";
             break;
@@ -488,8 +515,13 @@ CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int
 
 detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel)
 {
+    // The design position is that of the hardpoints: without the setup's
+    // adjustments, which move the car from it.
+    VehicleTemplate design = tmpl;
+    design.front_axle.shims = design.front_axle.shims.at_design();
+    design.rear_axle.shims = design.rear_axle.shims.at_design();
     kernel::System sys;
-    const CornerRig rig = build_corner_rig(sys, tmpl, axle == 0 ? 0 : 2);
+    const CornerRig rig = build_corner_rig(sys, design, axle == 0 ? 0 : 2);
     Kinematics k(sys);
     MBD_THROW_IF(!k.solve(50, 1e-12),
                  "MBD-V003: corner_motion: the corner's mechanism does not close at its design position");
@@ -554,7 +586,7 @@ Real detail::design_spring_force(const CornerMotion& m, Real tyre_load, Real ove
 }
 
 void detail::add_spring_unit(kernel::System& sys, const AxleConfig& ax, VehicleCorner& c, Real design_force,
-                             Real design_length)
+                             Real design_length, Real seat)
 {
     const bool curved = !ax.spring_curve.is_zero();
     MBD_THROW_IF(!curved && !(ax.k_spring > 0.0),
@@ -568,7 +600,7 @@ void detail::add_spring_unit(kernel::System& sys, const AxleConfig& ax, VehicleC
 
     SpringDamperParams p;
     p.spring = curved ? ax.spring_curve : Curve::linear(ax.k_spring);
-    p.free_length = design_length + p.spring.inverse(design_force);
+    p.free_length = design_length + p.spring.inverse(design_force) + seat;
     if (!top_mount) p.damper = damper;
     auto unit = std::make_shared<SpringDamper>(b1, b2, a1, a2, p);
     c.spring = unit.get();

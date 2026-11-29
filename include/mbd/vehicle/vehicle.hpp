@@ -14,8 +14,10 @@
 #include "mbd/forces/rotational_spring_damper.hpp"
 #include "mbd/forces/spring_damper.hpp"
 #include "mbd/forces/tire.hpp"
+#include "mbd/kernel/assembly.hpp"
 #include "mbd/kernel/constraints.hpp"
 #include "mbd/kernel/simulator.hpp"
+#include "mbd/kernel/statics.hpp"
 #include "mbd/vehicle/brakes.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 #include "mbd/vehicle/powertrain.hpp"
@@ -303,7 +305,24 @@ struct Vehicle {
     /// so that every wheel centre is at its tyre's loaded radius above the
     /// road. At rest there to within the gravity's small turn into the pitched
     /// chassis's axes.
+    ///
+    /// A car whose setup differs from its design (AxleShims, task 8.4) does
+    /// not stand there: it is assembled from that position (assemble) and
+    /// settled (settle).
     void place(kernel::Simulator& sim) const;
+
+    /// Close the car's linkages with its setup's lengths (task 8.4, D51): from
+    /// the design position, the chassis's pose, the racks and each corner's
+    /// installed coordinate, its spring unit's length (a simple corner's
+    /// slider), held, the rest assembled by the kernel (kernel::assemble). To
+    /// look at what the adjustments do to the corners before the car settles on
+    /// its springs. Throws MBD-V013 when the linkages do not close.
+    kernel::AssemblyReport assemble(kernel::Simulator& sim) const;
+
+    /// Settle the car by statics from where it is: its steering and drives as
+    /// they are, its tyres not holding their contacts (as on slip plates).
+    /// Throws MBD-V013 when it does not settle.
+    kernel::StaticReport settle(kernel::Simulator& sim) const;
 
     /// Give the car, where it stands, the speed V [m/s] along its heading in
     /// the horizontal plane: the chassis's velocity, its wheels rolling
@@ -326,6 +345,10 @@ struct Vehicle {
     /// The states of its elements (the tyres' deflections, the top mounts')
     /// as a simulator starts them: place and set_speed call it.
     void reset_states(kernel::Simulator& sim) const;
+
+    /// Put the car at its design position (place, without its setup's
+    /// adjustments, which its linkages then do not close with).
+    void put_at_design(kernel::Simulator& sim) const;
 
     // --- What a driver does ---
 
@@ -374,6 +397,10 @@ struct Vehicle {
 
 namespace detail {
 
+/// Throws MBD-V013 for an adjustment (AxleShims) that the axle's suspension
+/// does not have.
+void check_adjustments(const AxleConfig& ax, const char* where);
+
 /// Mirror a hardpoint for the right side of the vehicle: ISO 8855 has +Y to
 /// the left, so right side hardpoints have Y negated (mbd::mirrored).
 inline Vec3 mirror_y(const Vec3& v) { return mirrored(v); }
@@ -384,7 +411,8 @@ VehicleCorner build_simple_corner(
     BodyIndex chassis_body,
     const Vec3& mount_pos_chassis,
     const AxleConfig& axle,
-    const std::string& name);
+    const std::string& name,
+    Real seat = 0.0);
 
 /// A corner's mechanism parameters from its axle's hardpoints, on one side:
 /// a double wishbone, a McPherson strut, a five-link, a trailing arm, and a
@@ -467,10 +495,10 @@ Real design_spring_force(const CornerMotion& m, Real tyre_load, Real overturning
 /// Add the corner's spring unit between its ends: the spring (free length
 /// so that it pushes with design_force at design_length), the damper (or a
 /// MaxwellDamper with the top mount), and the stops, each measured from
-/// design_length. Fills the corner's spring, stops, top_mount and design
+/// design_length; its seat moved by `seat` [m] towards the spring. Fills the corner's spring, stops, top_mount and design
 /// values.
 void add_spring_unit(kernel::System& sys, const AxleConfig& ax, VehicleCorner& corner, Real design_force,
-                     Real design_length);
+                     Real design_length, Real seat = 0.0);
 
 /// A steering rack: a light bar sliding along the chassis Y (lateral) axis,
 /// positive travel to the left, its frame the chassis frame at zero travel,

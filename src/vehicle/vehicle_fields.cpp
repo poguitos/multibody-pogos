@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -197,6 +198,24 @@ public:
         f.given = [&p] { return p.has_value(); };
         return f;
     }
+    /// A number that may be left out: it reads as `fallback()` then, infinity
+    /// for none; writing infinity leaves it out.
+    VehicleField& optional_number(const std::string& path, std::optional<Real>& r, const char* unit, Range range,
+                                  std::function<Real()> fallback)
+    {
+        VehicleField& f = add({path, ParameterKind::Number, unit, {}, range, true},
+                              [&r, fallback] { return ParameterValue(r ? *r : fallback()); },
+                              [&r](const ParameterValue& v) {
+                                  const Real x = std::get<Real>(v);
+                                  if (std::isinf(x)) {
+                                      r.reset();
+                                  } else {
+                                      r = x;
+                                  }
+                              });
+        f.given = [&r] { return r.has_value(); };
+        return f;
+    }
     /// A table's points, needed where `used` (and the spring layout uses them).
     template <class T>
     void table(const std::string& prefix, T& h, const std::vector<Member<T>>& members, const Predicate& used,
@@ -294,6 +313,7 @@ const std::vector<std::string> suspension_names{"Simple", "DoubleWishbone", "McP
 const std::vector<std::string> layout_names{"CoilOver", "Pushrod"};
 const std::vector<std::string> input_names{"RackTravel", "WheelAngle", "WheelTorque"};
 const std::vector<std::string> drive_names{"RWD", "FWD", "AWD"};
+const std::vector<std::string> adjuster_names{"SpringSeat", "Pushrod"};
 const std::vector<std::string> coupling_names{"TorqueConverter", "Clutch", "Direct"};
 const std::vector<std::string> differential_names{"Open", "Locked", "LimitedSlip"};
 
@@ -358,8 +378,11 @@ void add_axle(Lister& f, const std::string& a, AxleConfig& ax)
     f.number(a + ".rocker_mass", ax.rocker_mass, "kg", Range::NotNegative).needed = [dwb, &ax] {
         return dwb() && ax.spring_layout == SpringLayout::Pushrod;
     };
-    const std::array<std::pair<const char*, std::array<ShimStack, 2>*>, 3> stacks{
-        {{"camber", &ax.shims.camber}, {"toe", &ax.shims.toe}, {"pushrod", &ax.shims.pushrod}}};
+    const std::array<std::pair<const char*, std::array<ShimStack, 2>*>, 4> stacks{
+        {{"camber", &ax.shims.camber},
+         {"toe", &ax.shims.toe},
+         {"pushrod", &ax.shims.pushrod},
+         {"spring_seat", &ax.shims.spring_seat}}};
     for (const auto& s : stacks) {
         for (std::size_t side = 0; side < 2; ++side) {
             const std::string p = a + ".shims." + s.first + (side == 0 ? ".left" : ".right");
@@ -367,6 +390,8 @@ void add_axle(Lister& f, const std::string& a, AxleConfig& ax)
             f.number(p + ".setup", (*s.second)[side].setup, "m");
         }
     }
+    f.number(a + ".shims.bar.design", ax.shims.bar.design, "m");
+    f.number(a + ".shims.bar.setup", ax.shims.bar.setup, "m");
 
     f.curve(a + ".spring_curve", ax.spring_curve,
             "the spring's force against its compression from its free length, in place of k_spring", "compression",
@@ -518,6 +543,7 @@ std::string detail::parameter_fault(const ParameterInfo& info, const ParameterVa
         if (std::isnan(*x) || (std::isinf(*x) && !infinite_ok)) {
             return "must be finite" + std::string(info.may_be_infinite ? ", or positive infinity" : "") + it;
         }
+        if (std::isinf(*x)) return "";   // none
         switch (info.range) {
             case ParameterRange::Positive:
                 if (!(*x > 0.0)) return "must be positive" + it;
@@ -641,6 +667,36 @@ VehicleFields detail::fields_of(VehicleTemplate& t)
     f.choice("drivetrain.layout", d.layout, drive_names).needed = simple;
     f.number("drivetrain.front_torque_split", d.front_torque_split, "1", Range::Fraction).needed = [&t] {
         return !(t.powertrain && t.brake_system) && t.drivetrain.layout == DriveLayout::AWD;
+    };
+
+    // What the car is set up to (task 8.4): infinity for no target.
+    SetupTargets& u = t.setup;
+    const auto point = [&t](const AxleConfig VehicleTemplate::*axle) {
+        return [&t, axle] { return Vec3((t.*axle).axle_centre().x(), 0.0, 0.0); };
+    };
+    f.optional_point("setup.front_point", u.front_point, point(&VehicleTemplate::front_axle));
+    f.optional_point("setup.rear_point", u.rear_point, point(&VehicleTemplate::rear_axle));
+    const auto none = [] { return std::numeric_limits<Real>::infinity(); };
+    const auto as = [](const std::optional<Real>& left) {
+        return [&left] { return left ? *left : std::numeric_limits<Real>::infinity(); };
+    };
+    f.optional_number("setup.ride_height_front", u.ride_height_front, "m", Range::Any, none);
+    f.optional_number("setup.ride_height_rear", u.ride_height_rear, "m", Range::Any, none);
+    f.optional_number("setup.roll", u.roll, "rad", Range::Any, none);
+    f.optional_number("setup.cross_weight", u.cross_weight, "1", Range::PositiveFraction, none);
+    f.optional_number("setup.camber_front", u.camber_front, "rad", Range::Any, none);
+    f.optional_number("setup.camber_front_right", u.camber_front_right, "rad", Range::Any, as(u.camber_front));
+    f.optional_number("setup.camber_rear", u.camber_rear, "rad", Range::Any, none);
+    f.optional_number("setup.camber_rear_right", u.camber_rear_right, "rad", Range::Any, as(u.camber_rear));
+    f.optional_number("setup.toe_front", u.toe_front, "rad", Range::Any, none);
+    f.optional_number("setup.toe_front_right", u.toe_front_right, "rad", Range::Any, as(u.toe_front));
+    f.optional_number("setup.toe_rear", u.toe_rear, "rad", Range::Any, none);
+    f.optional_number("setup.toe_rear_right", u.toe_rear_right, "rad", Range::Any, as(u.toe_rear));
+    f.choice("setup.adjuster_front", u.adjuster_front, adjuster_names).given = [&u] {
+        return u.adjuster_front != RideHeightAdjuster::SpringSeat;
+    };
+    f.choice("setup.adjuster_rear", u.adjuster_rear, adjuster_names).given = [&u] {
+        return u.adjuster_rear != RideHeightAdjuster::SpringSeat;
     };
 
     if (t.powertrain) add_powertrain(f, *t.powertrain);

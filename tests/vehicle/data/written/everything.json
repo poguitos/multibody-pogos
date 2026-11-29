@@ -171,7 +171,9 @@
     "shims": {
       "camber": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
       "toe": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
-      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}}
+      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "spring_seat": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "bar": {"design": 0.0, "setup": 0.0}
     },
     "bump_stop": {"x": [0.0, 0.01, 0.02], "y": [0.0, 2000.0, 8000.0]},
     "rebound_stop": {"slope": 200000.0, "offset": 0.0},
@@ -438,7 +440,9 @@
     "shims": {
       "camber": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
       "toe": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
-      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}}
+      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "spring_seat": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "bar": {"design": 0.0, "setup": 0.0}
     },
     "bump_stop": {"x": [0.0, 0.01, 0.02], "y": [0.0, 2000.0, 8000.0]},
     "rebound_stop": {"slope": 200000.0, "offset": 0.0},
@@ -597,6 +601,24 @@
     "brakes": {"max_torque": 6000.0, "front_bias": 0.65},
     "layout": "AWD",
     "front_torque_split": 0.4
+  },
+  "setup": {
+    "front_point": [0.0, 0.0, 0.0],
+    "rear_point": [-2.7, 0.0, 0.0],
+    "ride_height_front": 0.01,
+    "ride_height_rear": 0.02,
+    "roll": 0.001,
+    "cross_weight": 0.5,
+    "camber_front": -0.02,
+    "camber_front_right": -0.02,
+    "camber_rear": -0.02,
+    "camber_rear_right": -0.02,
+    "toe_front": 0.002,
+    "toe_front_right": 0.002,
+    "toe_rear": 0.002,
+    "toe_rear_right": 0.002,
+    "adjuster_front": "Pushrod",
+    "adjuster_rear": "Pushrod"
   },
   "powertrain": {
     "engine": {

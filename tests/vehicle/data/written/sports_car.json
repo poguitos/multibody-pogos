@@ -52,7 +52,9 @@
     "shims": {
       "camber": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
       "toe": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
-      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}}
+      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "spring_seat": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "bar": {"design": 0.0, "setup": 0.0}
     },
     "tyre": {
       "type": "magic_formula",
@@ -217,7 +219,9 @@
     "shims": {
       "camber": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
       "toe": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
-      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}}
+      "pushrod": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "spring_seat": {"left": {"design": 0.0, "setup": 0.0}, "right": {"design": 0.0, "setup": 0.0}},
+      "bar": {"design": 0.0, "setup": 0.0}
     },
     "tyre": {
       "type": "magic_formula",
