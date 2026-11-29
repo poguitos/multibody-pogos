@@ -10,7 +10,7 @@
 #include "mbd/kernel/forces.hpp"
 #include "mbd/vehicle/axes.hpp"
 #include "mbd/vehicle/suspension/mass.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 namespace mbd {
 
@@ -297,13 +297,13 @@ void check_layout(const AxleConfig& ax, const char* where)
 
 } // namespace
 
-CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis, const AxleConfig& ax, bool right,
+VehicleCorner detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis, const AxleConfig& ax, bool right,
                                           BodyIndex tierod_body, const std::string& name)
 {
     using namespace kernel;
     check_layout(ax, "build_linkage_corner");
     const Vec3 wc = ax.centre(right);
-    CornerHandle ch;
+    VehicleCorner ch;
     ch.type = ax.suspension_type;
     const char* lr = right ? "_R" : "_L";
     std::string wheel_name;
@@ -398,17 +398,17 @@ CornerHandle detail::build_linkage_corner(kernel::System& sys, BodyIndex chassis
     return ch;
 }
 
-std::array<CornerHandle, 2> detail::build_solid_axle_corners(kernel::System& sys, BodyIndex chassis,
+std::array<VehicleCorner, 2> detail::build_solid_axle_corners(kernel::System& sys, BodyIndex chassis,
                                                              const AxleConfig& ax, const std::string& name)
 {
     MBD_THROW_IF(ax.is_steered, "MBD-V002: build_solid_axle_corners: a solid axle cannot be steered");
     check_layout(ax, "build_solid_axle_corners");
     const SolidAxleParams p = make_solid_axle_params(ax);
     const SolidAxle a = build_solid_axle(sys, chassis, p);
-    std::array<CornerHandle, 2> out;
+    std::array<VehicleCorner, 2> out;
     for (std::size_t s = 0; s < 2; ++s) {
         const bool right = s == 1;
-        CornerHandle& c = out[s];
+        VehicleCorner& c = out[s];
         c.type = SuspensionType::SolidAxle;
         c.upright_body = a.axle_body;
         c.arb_link_body = a.axle_body;
@@ -426,7 +426,7 @@ std::array<CornerHandle, 2> detail::build_solid_axle_corners(kernel::System& sys
 }
 
 void detail::build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis, const AxleConfig& ax,
-                                      CornerHandle& corner, bool right)
+                                      VehicleCorner& corner, bool right)
 {
     using namespace kernel;
     const AntiRollBarLinks& b = ax.arb_links;
@@ -476,7 +476,7 @@ CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int
         right_side = {right};
     }
     for (std::size_t i = 0; i < rig.corners.size(); ++i) {
-        CornerHandle& c = rig.corners[i];
+        VehicleCorner& c = rig.corners[i];
         if (ax.arb_links.enabled) detail::build_anti_roll_bar_half(sys, rig.chassis_body, ax, c, right_side[i]);
         // The wheel centre held at its design height, plus the driver's t.
         rig.drivers.push_back(sys.constraints.size());
@@ -509,7 +509,7 @@ detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle
     out.sides = static_cast<int>(rig.corners.size());
     Real springs = 0.0;
     for (std::size_t i = 0; i < rig.corners.size(); ++i) {
-        const CornerHandle& c = rig.corners[i];
+        const VehicleCorner& c = rig.corners[i];
         const Vec3 e = point(c.spring_end2) - point(c.spring_end1);
         out.spring_length[i] = e.norm();
         out.spring_rate[i] = (rate(c.spring_end2) - rate(c.spring_end1)).dot(e / e.norm());
@@ -548,7 +548,7 @@ Real detail::design_spring_force(const CornerMotion& m, Real tyre_load, Real ove
     return (g_accel * m.weight_rate - tyre_load * contacts - moments) / springs;
 }
 
-void detail::add_spring_unit(kernel::System& sys, const AxleConfig& ax, CornerHandle& c, Real design_force,
+void detail::add_spring_unit(kernel::System& sys, const AxleConfig& ax, VehicleCorner& c, Real design_force,
                              Real design_length)
 {
     const bool curved = !ax.spring_curve.is_zero();

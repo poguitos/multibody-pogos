@@ -88,6 +88,7 @@ and the journal entry of the work refers to them by number
 | D75 | Parameters by path: one list of the template's fields with kinds and units; values left out read as the ones used; parameter sets applied in order; shims as design and setup stacks, refused by the builder until task 8.4 | 28 Nov 2026 | In force, task 8.1 |
 | D76 | Vehicle files: JSON keyed by the parameters' paths, the reader, writer and schema from the one list of fields; unknown keys, missing data and values without effect refused by name; curves and maps as CSV tables with units; a spring curve, and a powertrain and brake system as a car's data | 29 Nov 2026 | In force, task 8.2 |
 | D77 | Task 8.3's shape, by the author's three answers: a Vehicle that owns its parts in the caller's System; fidelity as build options with derived models; one placement for every car, the axle's point the wheel centre | 29 Nov 2026 | In force, task 8.3 (part 1: the placement) |
+| D78 | The Vehicle: one handle that owns its drive and brakes, connected in one call, placed again exactly; VehicleModel, VehicleHandle and VehicleParams removed; what a model has chosen by ModelOptions | 29 Nov 2026 | In force, task 8.3 (part 2) |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -3904,3 +3905,54 @@ and the journal entry of the work refers to them by number
     sedan began by dropping into its springs (0.089 m/s).
 - **Record.** Journal: Phase 8, the builder, part 1; `docs/vehicle-data.md`,
   `docs/suspensions.md`, `tests/regression/README.md`.
+
+## D78. The Vehicle: one handle that owns its drive and brakes, connected in one call, placed again exactly; VehicleModel, VehicleHandle and VehicleParams removed; what a model has chosen by ModelOptions
+
+- **Context.** Part 2 of task 8.3, by the author's answer on ownership (D77).
+  There were two vehicles (F16): `VehicleModel`, a simple car with
+  parameters of its own (`VehicleParams`), and `VehicleHandle`, from the
+  template. The drivetrain, powertrain and brakes were made and connected by
+  the caller, who kept them alive; the anti-roll bars and the aerodynamics
+  were installed by calls of their own after the car was placed.
+- **Decision.**
+  - **`build_vehicle(sys, specification, options)`** makes every part the
+    specification has: by default also the bars, the aerodynamics, the
+    drive and the brakes, which were each a call to forget.
+    `ModelOptions::rolling_chassis()` leaves out the drive, the brakes and the
+    aerodynamics; the tests written for such a car ask for it by name.
+  - **Drive and brakes are chosen separately**: none, simple (the
+    drivetrain's), or with states (the powertrain; the brake system), or as
+    the specification gives them. Every combination works: a brake is given
+    the drive's torque, whichever drive it is, for its decision to hold a
+    wheel (the simple brakes took only their own drivetrain's).
+  - **Ownership by sharing:** the `Vehicle` and the System's force element
+    that applies a part's torques share the part, so that neither the
+    Vehicle's end nor a copy of it leaves a torque without its part.
+  - **Three calls in a simulator:** `connect` (once, to one simulator: MBD-V012),
+    `place`, `set_speed`. The last two put back every state of every part, so
+    that a car can be driven again from the same start.
+  - **An anti-roll bar's reference** is the design position, which the builder
+    knows, and no longer a state captured by the caller. A bar without drop
+    links on a solid axle acted between one body and itself, without effect;
+    it is refused (MBD-V012).
+  - **`VehicleModel` and `VehicleParams` are removed.** Their tests keep the
+    car as a test's own (`tests/support/simple_car.hpp`): its numbers, its
+    frame at the centre of mass, its loads worked out by hand, built by
+    `build_vehicle`.
+- **Alternatives.**
+  - Attaching the parts with states when the Simulator is made, as the tyres
+    are: no `connect` at all, but a drive's initial states follow from the
+    wheels' spins, which the simulator knows only once the car is placed,
+    and its end of step writes to the simulator.
+  - Raw ownership by the Vehicle: simpler, and a System that outlives its
+    Vehicle holds a pointer to nothing.
+  - Full models in the old tests too: their hand calculations leave out drag
+    and drive, and changing both the interface and what is computed would
+    have hidden an error in either.
+- **Consequences.**
+  - Every regression scenario is unchanged, bit for bit (all twelve fast
+    ones), and every migrated test passes with its old numbers.
+  - The bicycle model is made from a specification (`FromVehicle`), its axle
+    distances by the lever rule, each axle's tyre its own.
+- **Record.** Journal: Phase 8, the builder, part 2; `docs/help/howto/vehicles.md`,
+  `tests/vehicle/test_vehicle_handle.cpp`.

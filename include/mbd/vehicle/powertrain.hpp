@@ -50,7 +50,7 @@
 
 namespace mbd {
 
-struct VehicleHandle;
+struct Vehicle;
 
 /// An engine's or a motor's torque map: at full and at no throttle against
 /// its speed [N m against rad/s], blended linearly in the throttle; zero
@@ -155,9 +155,17 @@ public:
     /// as a state element; the engine starts at idle (or at the speed the
     /// wheels give, if higher), the driveline at the wheels' spins, the
     /// half-shafts untwisted. The powertrain must outlive the simulator.
-    void connect(kernel::Simulator& sim, const VehicleHandle& vh);
+    void connect(kernel::Simulator& sim, const Vehicle& car);
     /// The same with the bodies given: the chassis, and the four corners.
-    void connect(kernel::Simulator& sim, BodyIndex chassis, const std::array<Corner, 4>& corners);
+    /// With `keep`, the force element holds it (as Drivetrain::connect's).
+    void connect(kernel::Simulator& sim, BodyIndex chassis, const std::array<Corner, 4>& corners,
+                 std::shared_ptr<const void> keep = nullptr);
+    bool connected() const { return sim_ != nullptr; }
+
+    /// Start from the simulator's present state, as connect does: first
+    /// gear, the driveline at the wheels' spins, the engine at idle or the
+    /// speed they give, the half-shafts untwisted.
+    void start(kernel::Simulator& sim);
 
     bool driven(int corner) const;
     Real total_ratio() const;

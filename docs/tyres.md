@@ -19,7 +19,7 @@ how it was checked, and what it leaves out.
 | Test tyres and MFeval's curves | `tests/forces/data/*.tir`, `tests/forces/data/mfeval/*.csv` |
 
 Every vehicle's tyre is this one, Pacejka's Appendix 3 tyre (a 205/60R15)
-unless another is given (`VehicleParams::tyre`, `AxleConfig::tyre`). The
+unless another is given (`AxleConfig::tyre`). The
 simpler formula the library had before the plan (`mbd/forces/pacejka.hpp`)
 is left to the bicycle model, which reduces a vehicle's tyre to it.
 
@@ -147,9 +147,8 @@ forces and moments.
 
 ```cpp
 const mbd::io::TirFile file = mbd::io::read_tir("my_tyre.tir");
-mbd::VehicleParams vp;                // the simple car
-vp.tyre = file.parameters;            // its four tyres
-// or, on a template: tmpl.front_axle.tyre = file.parameters;
+mbd::VehicleTemplate t = mbd::VehicleTemplate::SportsCar();
+t.front_axle.tyre = file.parameters;   // the front axle's two tyres
 ```
 
 **The slips lag** behind the motion (Pacejka, 3rd ed., section 8.6, the
@@ -214,9 +213,8 @@ them:
 ```cpp
 #include "mbd/forces/simple_tyres.hpp"
 
-mbd::VehicleParams vp;                                          // the simple car
-vp.tyre_model = std::make_shared<mbd::FialaTyre>(mbd::FialaTyreParams{});
-// or, on a template: tmpl.front_axle.tyre_model = ...;
+mbd::VehicleTemplate t = mbd::VehicleTemplate::SportsCar();
+t.front_axle.tyre_model = std::make_shared<mbd::FialaTyre>(mbd::FialaTyreParams{});
 // or on one wheel: FullTireForce(wheel, std::make_shared<mbd::BrushTyre>(p));
 ```
 

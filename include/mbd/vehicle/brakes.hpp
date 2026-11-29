@@ -30,6 +30,7 @@
 #include <array>
 #include <functional>
 #include <limits>
+#include <memory>
 
 #include "mbd/core/core.hpp"
 #include "mbd/forces/tire.hpp"
@@ -38,8 +39,7 @@
 
 namespace mbd {
 
-struct VehicleHandle;
-struct VehicleModel;
+struct Vehicle;
 
 struct BrakeSystemParams {
     Real max_pressure{1.2e7};     ///< The master cylinder's at full pedal [Pa]
@@ -78,9 +78,15 @@ public:
 
     explicit BrakeSystem(BrakeSystemParams p);
 
-    void connect(kernel::Simulator& sim, const VehicleHandle& vh);
-    void connect(kernel::Simulator& sim, const VehicleModel& vm);
-    void connect(kernel::Simulator& sim, const std::array<Corner, 4>& corners);
+    void connect(kernel::Simulator& sim, const Vehicle& car);
+    /// With `keep`, the force element holds it (as Drivetrain::connect's).
+    void connect(kernel::Simulator& sim, const std::array<Corner, 4>& corners,
+                 std::shared_ptr<const void> keep = nullptr);
+    bool connected() const { return sim_ != nullptr; }
+
+    /// Start from the simulator's present state: no pressure in the lines, no
+    /// wheel locked or released, the brakes' directions the wheels' spins'.
+    void start(kernel::Simulator& sim);
 
     /// The target pressure of wheel `corner` for the pedal [Pa] (no
     /// anti-lock release).

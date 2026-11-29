@@ -19,7 +19,7 @@
 #include "mbd/vehicle/brakes.hpp"
 #include "mbd/vehicle/mass_properties.hpp"
 #include "mbd/vehicle/powertrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::WithinRel;
 using namespace mbd;
@@ -41,12 +41,6 @@ VehicleTemplate plain_sedan()
     return t;
 }
 
-Real speed(const Simulator& sim, const VehicleHandle& car)
-{
-    const RigidBodyState& s = sim.states()[static_cast<std::size_t>(car.chassis_body)];
-    return s.v_WB.dot(s.q_WB * Vec3::UnitX());
-}
-
 } // namespace
 
 TEST_CASE("How-to vehicles: a car from its template, with a driver, and its mass report", "[howto]")
@@ -60,9 +54,10 @@ TEST_CASE("How-to vehicles: a car from its template, with a driver, and its mass
     VehicleTemplate t = VehicleTemplate::SportsCar();
     t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-1.55, 0.37, 0.45), Mat3::Zero()}};   // in the vehicle frame
     System sys;
-    VehicleHandle car = build_vehicle(sys, t);
+    Vehicle car = build_vehicle(sys, t);
     Simulator sim(sys);
-    set_vehicle_equilibrium(sim, car);   // at rest at its design position, on a level road
+    car.connect(sim);   // its drive and its brakes, which have states or act at each step's end
+    car.place(sim);     // at rest at its design position, on a level road
     sim.initialize();
     const MassReport report = mass_report(sim, car);
     std::cout << report;   // mass, centre of mass and its height, inertia, sprung and unsprung per corner
@@ -117,24 +112,23 @@ TEST_CASE("How-to vehicles: brakes, and the stopping distance", "[howto]")
     // s = v0 t - d_inf (t^2 / 2 - tau t + tau^2 (1 - e^(-t / tau))). As in
     // task 7.9's test: allowed 3e-3, sized to the last metre per second, where
     // the tyres' force fades (V_low^2 / (2 d) = 0.077 m of the 31 m).
-    const VehicleTemplate t = plain_sedan();
-    System sys;
-    VehicleHandle car = build_vehicle(sys, t);
-    for (int c = 0; c < 4; ++c) car.tire(c)->lag = false;
-    Simulator sim(sys);
-    set_vehicle_equilibrium(sim, car);
-    sim.v(sys.model.idx_v[static_cast<std::size_t>(car.chassis_body)] + 3) = 20.0;
-    sim.refresh();
-    roll_wheels(sim, car);
-    sim.initialize();
-    const Real x0 = sim.states()[static_cast<std::size_t>(car.chassis_body)].p_WB.x();
+    VehicleTemplate t = plain_sedan();
     // [example: vehicle-brakes]
-    BrakeSystem brakes(BrakeSystemParams{});   // 1.9e-4 and 0.9e-4 N m/Pa, 12 MPa at full pedal
-    brakes.connect(sim, car);
-    brakes.pedal = 0.5;
-    while (speed(sim, car) > 0.01) sim.step(5e-4);
+    t.brake_system = BrakeSystemParams{};   // 1.9e-4 and 0.9e-4 N m/Pa, 12 MPa at full pedal
+    ModelOptions options = ModelOptions::rolling_chassis();
+    options.brakes = BrakeModel::System;    // the brakes alone: no drive, no aerodynamics
+    System sys;
+    Vehicle car = build_vehicle(sys, t, options);
+    for (VehicleCorner& c : car.corners) c.tire->lag = false;   // the slips at once, for the hand calculation
+    Simulator sim(sys);
+    car.connect(sim);
+    car.place(sim);
+    car.set_speed(sim, 20.0);               // its wheels rolling
+    sim.initialize();
+    car.set_brake(0.5);
+    while (car.speed(sim) > 0.01) sim.step(5e-4);
     // [end example]
-    const Real distance = sim.states()[static_cast<std::size_t>(car.chassis_body)].p_WB.x() - x0;
+    const Real distance = sim.states()[static_cast<std::size_t>(car.chassis_body)].p_WB.x();   // placed at 0
     const BrakeSystemParams bp;
     const Real R = t.front_axle.tyre_body().free_radius, m = t.total_mass(), I = 0.5 * 40.0 * R * R;
     const Real d_inf = 2.0 * (bp.front_gain + bp.rear_gain) * 0.5 * bp.max_pressure / R / (m + 4.0 * I / (R * R));
@@ -161,12 +155,7 @@ TEST_CASE("How-to vehicles: a powertrain, and the acceleration it gives", "[howt
     // between 2.5 and 3 s. Left out: the tyres' loaded radius, R less 1.9e-4
     // m (6e-4 of R), in the force's lever and in the wheels' speed. Allowed
     // 2e-3.
-    const VehicleTemplate t = plain_sedan();
-    System sys;
-    VehicleHandle car = build_vehicle(sys, t);
-    Simulator sim(sys);
-    set_vehicle_equilibrium(sim, car);
-    sim.initialize();
+    VehicleTemplate t = plain_sedan();
     // [example: vehicle-powertrain]
     PowertrainParams p;
     p.coupling = Coupling::Direct;                        // a motor on the gearbox's input
@@ -174,14 +163,21 @@ TEST_CASE("How-to vehicles: a powertrain, and the acceleration it gives", "[howt
     p.gear_ratios = {1.0};
     p.final_drive = 8.0;
     p.automatic = false;
-    Powertrain powertrain(p);   // rear-wheel drive, an open differential, compliant half-shafts
-    powertrain.connect(sim, car);
-    powertrain.throttle = 1.0;
+    t.powertrain = p;   // rear-wheel drive, an open differential, compliant half-shafts
+    ModelOptions options = ModelOptions::rolling_chassis();
+    options.drive = DriveModel::Powertrain;
+    System sys;
+    Vehicle car = build_vehicle(sys, t, options);
+    Simulator sim(sys);
+    car.connect(sim);
+    car.place(sim);
+    sim.initialize();
+    car.set_throttle(1.0);
     sim.run(2.5, 5e-4);
     // [end example]
-    const Real v1 = speed(sim, car);
+    const Real v1 = car.speed(sim);
     sim.run(0.5, 5e-4);
-    const Real a = (speed(sim, car) - v1) / 0.5;
+    const Real a = (car.speed(sim) - v1) / 0.5;
     const Real R = t.rear_axle.tyre_body().free_radius, I_w = 0.5 * 40.0 * R * R;
     const Real J = 4.0 * I_w + p.carrier_inertia + 2.0 * p.side_gear_inertia
                  + (p.input_inertia + p.engine.inertia) * 64.0;
@@ -212,8 +208,8 @@ TEST_CASE("How-to vehicles: an aerodynamic map over yaw", "[howto]")
     map->values = {mirrored, straight, yawed};
     t.chassis.aero_map = map;
     System sys;
-    VehicleHandle car = build_vehicle(sys, t);
-    AerodynamicForce* aero = car.install_aerodynamics(sys);
+    Vehicle car = build_vehicle(sys, t);
+    AerodynamicForce* aero = car.aerodynamics;
     // [end example]
     Simulator sim(sys);
     const std::size_t iv = static_cast<std::size_t>(sys.model.idx_v[static_cast<std::size_t>(car.chassis_body)]);

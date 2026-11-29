@@ -1,198 +1,510 @@
 #pragma once
 
-// Simplified full vehicle model builder.
-//
-// Creates a 9-body vehicle on the kinematics kernel: chassis on a free joint;
-// at each corner a carrier on a prismatic joint for vertical suspension
-// travel, and the wheel on its spin joint on the carrier (task 7.3,
-// mbd/vehicle/wheel.hpp): 14 DOF.
-//
-// q layout: [tx, ty, tz, quaternion (x, y, z, w), then for each corner FL,
-//            FR, RL, RR its travel and its wheel's spin angle]
-// v layout: [chassis w, chassis v (both in chassis axes), then for each
-//            corner its travel rate and its wheel's spin rate]
-// The suspension coordinate is the travel (positive = wheel moves down from
-// its mount). Use VehicleModel::susp_q_idx, susp_v_idx and spin_v rather than
-// fixed offsets.
+// A car as a model (plan task 8.3, decisions D77 and D78): build_vehicle makes
+// it in a kernel::System from its specification (VehicleTemplate,
+// mbd/vehicle/vehicle_template.hpp, or a file, mbd/io/vehicle_file.hpp), as
+// finely as ModelOptions say, and gives a Vehicle: its parts by name, and what
+// a driver does to it.
 
-#include "mbd/kernel/simulator.hpp"
+#include "mbd/analysis/position_kinematics.hpp"
+#include "mbd/forces/aerodynamics.hpp"
+#include "mbd/forces/anti_roll_bar.hpp"
 #include "mbd/forces/force_element.hpp"
+#include "mbd/forces/hysteresis.hpp"
+#include "mbd/forces/rotational_spring_damper.hpp"
+#include "mbd/forces/spring_damper.hpp"
 #include "mbd/forces/tire.hpp"
+#include "mbd/kernel/constraints.hpp"
+#include "mbd/kernel/simulator.hpp"
+#include "mbd/vehicle/brakes.hpp"
+#include "mbd/vehicle/drivetrain.hpp"
+#include "mbd/vehicle/powertrain.hpp"
+#include "mbd/vehicle/suspension/double_wishbone.hpp"
+#include "mbd/vehicle/suspension/mcpherson.hpp"
+#include "mbd/vehicle/suspension/multilink.hpp"
+#include "mbd/vehicle/suspension/solid_axle.hpp"
+#include "mbd/vehicle/suspension/trailing_arm.hpp"
+#include "mbd/vehicle/vehicle_template.hpp"
 #include "mbd/vehicle/wheel.hpp"
 
 #include <array>
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace mbd {
 
 // ============================================================================
-// Vehicle parameters
+// Steering rack
 // ============================================================================
 
-struct VehicleParams {
-    // --- Chassis ---
-    Real chassis_mass{1400.0};       ///< [kg]
-    Vec3 chassis_half_extents{       ///< For inertia computation
-        1.5, 0.8, 0.3};             ///< [m] (half-length, half-width, half-height)
+/// A steering command (task 7.7): a value held, or a function of time
+/// followed. A held value changes in a step when it is set between steps (the
+/// next projection moves the mechanism there); a function's rate and
+/// acceleration enter the equations of motion (F10). It is a rack's travel
+/// [m], a steering wheel's angle [rad] or the torque on it [N m].
+struct SteeringCommand {
+    Real held{0.0};
+    kernel::TimeFunction path;
+    bool follow_path{false};
 
-    // --- Geometry ---
-    Real front_axle_x{1.35};         ///< Distance from CG to front axle [m]
-    Real rear_axle_x{1.35};          ///< Distance from CG to rear axle [m]
-    Real half_track{0.8};            ///< Half track width [m]
-
-    // --- Wheels ---
-    /// Per-corner unsprung mass [kg], all of it in the wheel, a uniform disc
-    /// of the tyre's free radius (wheel_inertia); the carrier has none.
-    Real wheel_mass{40.0};
-
-    // --- Suspension ---
-    Real k_susp{25000.0};            ///< Spring stiffness per corner [N/m]
-    Real c_susp{2000.0};             ///< Damping per corner [Ns/m]
-    Real susp_rest_length{0.35};     ///< Spring free length [m]
-
-    // --- Tyres ---
-    /// Every corner's tyre (task 7.4): its Magic Formula, and its free radius,
-    /// vertical stiffness and damping (UNLOADED_RADIUS, VERTICAL_STIFFNESS,
-    /// VERTICAL_DAMPING); Pacejka's Appendix 3 tyre, a 205/60R15, unless set
-    /// (mbd/io/tir_file.hpp reads one from a file).
-    MagicFormulaParameters tyre{pacejka_appendix3_tyre()};
-    /// A tyre model in place of `tyre`'s Magic Formula (task 7.5: a simple
-    /// tyre, mbd/forces/simple_tyres.hpp); null, the Magic Formula of `tyre`.
-    std::shared_ptr<const TyreModel> tyre_model;
-
-    /// The tyre's radius, vertical stiffness, damping and low speed: the
-    /// model's if there is one, else the Magic Formula's.
-    TyreBody tyre_body() const { return tyre_model ? tyre_model->body() : MagicFormulaTyre::tyre_body(tyre); }
-
-    /// The tyre's law: `tyre_model`, else the Magic Formula of `tyre`.
-    std::shared_ptr<const TyreModel> make_tyre() const
+    Real value(Real t) const { return follow_path ? path.value(t) : held; }
+    Real rate(Real t) const { return follow_path ? path.rate(t) : Real(0.0); }
+    Real acceleration(Real t) const { return follow_path ? path.acceleration(t) : Real(0.0); }
+    /// Hold `x` from now on.
+    void hold(Real x)
     {
-        return tyre_model ? tyre_model : std::make_shared<MagicFormulaTyre>(tyre);
+        held = x;
+        follow_path = false;
     }
-
-    // --- Derived quantities ---
-
-    Real total_mass() const
+    /// Follow `f` from now on.
+    void follow(kernel::TimeFunction f)
     {
-        return chassis_mass + 4.0 * wheel_mass;
+        path = std::move(f);
+        follow_path = true;
     }
+};
 
-    Real weight_per_wheel() const
-    {
-        return total_mass() * g_accel / 4.0;
-    }
+/// A steering rack's command: its travel [m], positive to the left.
+using SteeringRack = SteeringCommand;
 
-    Real tire_deflection_eq() const
-    {
-        return weight_per_wheel() / tyre_body().vertical_stiffness;
-    }
+/// A steering column (task 7.7): the steering wheel and the pinion, each on
+/// a hinge about the column's axis on the chassis, a torsion spring between
+/// them, the pinion geared to the rack.
+struct SteeringColumn {
+    BodyIndex wheel_body{0};
+    BodyIndex pinion_body{0};
+    /// The rack's travel per radian of the pinion [m/rad], signed so that a
+    /// positive steering wheel angle turns the car left.
+    Real pinion_ratio{0.0};
+    Real rack_limit{0.0};                     ///< The rack's stops [m]
+    RotationalSpringDamper* column{nullptr};  ///< The compliance
+    /// The steering wheel's angle [rad] (WheelAngle) or the torque on it [N m]
+    /// (WheelTorque).
+    std::shared_ptr<SteeringCommand> command;
+};
 
-    Real wheel_center_height_eq() const
-    {
-        return tyre_body().free_radius - tire_deflection_eq();
-    }
+// ============================================================================
+// Per-corner data in the vehicle handle
+// ============================================================================
 
-    Real spring_force_eq() const
-    {
-        return chassis_mass * g_accel / 4.0;
-    }
+struct VehicleCorner {
+    /// The body that carries the wheel: the upright of a linkage corner, the
+    /// slider of a simple one. It steers (linkage corners), takes the spring
+    /// and the anti-roll bar, and the brake reacts on it. Its origin is the
+    /// wheel centre; toe and camber are read from it.
+    BodyIndex upright_body{0};
+    BodyIndex wheel_body{0};       ///< The wheel, on its spin joint on the upright; the tyre's body
+    BodyIndex lca_body{0};         ///< LCA body (0 for Simple suspension)
+    BodyIndex uca_body{0};         ///< UCA body (0 for Simple/McPherson)
+    FullTireForce* tire{nullptr};
+    SuspensionType type{SuspensionType::Simple};
 
-    Real spring_compression_eq() const
-    {
-        return spring_force_eq() / k_susp;
-    }
+    // Steering of a linkage corner (DWB, McPherson) on a steered axle: the tie
+    // rod's inner point is on the axle's rack. Simple corners steer the tyre.
+    bool on_rack{false};                   ///< Tie rod attached to a steering rack
+    Real rack_per_rad{0.0};                ///< Rack travel per radian of toe, calibrated
+    std::size_t tierod_constraint_idx{0};  ///< Index in System::constraints (linkage corners)
 
-    Real susp_length_eq() const
-    {
-        return susp_rest_length - spring_compression_eq();
-    }
+    // The spring unit of a linkage corner (task 7.6, D67)
+    /// The wheel centre in the upright's frame: zero but for a solid axle,
+    /// whose frame is at its centre.
+    Vec3 wheel_center_in_upright{Vec3::Zero()};
+    BodyIndex rocker_body{0};     ///< The pushrod's rocker (SpringLayout::Pushrod), 0 otherwise
+    /// Where the anti-roll bar's drop link meets the corner: the lower arm of
+    /// a double wishbone or McPherson, else the upright (trailing arm, axle).
+    BodyIndex arb_link_body{0};
+    /// That body's frame's origin at the reference, in the chassis's frame
+    /// (its axes are the chassis's there).
+    Vec3 arb_link_origin{Vec3::Zero()};
+    BodyIndex arb_half_body{0};   ///< This side's half of an anti-roll bar on drop links, 0 otherwise
+    /// The unit's ends, each a point in its body's frame: the chassis's (or
+    /// the rocker's frame's carrier) first, the corner's second.
+    kernel::Marker spring_end1, spring_end2;
+    SpringDamper* spring{nullptr};       ///< The unit's spring and, without a top mount, its damper
+    SpringDamper* stops{nullptr};        ///< Its bump and rebound stops, when it has any
+    MaxwellDamper* top_mount{nullptr};   ///< Its damper in series with its top mount, when it has one
+    Real design_spring_force{0.0};       ///< The spring's force at the design position, pushing apart [N]
+    Real design_spring_length{0.0};      ///< The unit's length there [m]
 
-    /// Static equilibrium suspension travel (positive = wheel below mount).
-    /// This equals the equilibrium spring length since at q=0 the spring has
-    /// zero length, and the spring stretches as q increases.
-    Real q_susp_eq() const
-    {
-        return susp_length_eq();
-    }
+    /// The corner's unsprung mass [kg] (task 7.11, D72): the weight its tyre
+    /// carries from the corner's own parts, the chassis held and the spring
+    /// taken away, over g. By virtual work at the design position: each part's
+    /// mass times the rise of its centre of mass per rise of the tyre's
+    /// contact (corner_motion's weight_rate over its contact_rate). A wheel
+    /// and an upright count about whole, an arm about half. A simple corner's
+    /// is its wheel's mass.
+    Real unsprung_mass{0.0};
+};
 
-    /// Chassis CG height at static equilibrium.
-    Real chassis_height_eq() const
+// ============================================================================
+// How finely to model a car (task 8.3, D77)
+// ============================================================================
+
+/// What drives the car.
+enum class DriveModel {
+    AsGiven,      ///< The specification's powertrain if it has one, else its drivetrain
+    None,
+    Simple,       ///< The drivetrain without states (Drivetrain)
+    Powertrain    ///< The powertrain with states; MBD-V012 if the specification has none
+};
+
+/// What brakes it.
+enum class BrakeModel {
+    AsGiven,      ///< The specification's brake system if it has one, else its drivetrain's brakes
+    None,
+    Simple,       ///< The drivetrain's brakes
+    System        ///< The brake system with line pressures; MBD-V012 if the specification has none
+};
+
+/// How build_vehicle models a specification: the car is the specification's,
+/// the model's fidelity is chosen here, subsystem by subsystem.
+struct ModelOptions {
+    DriveModel drive{DriveModel::AsGiven};
+    BrakeModel brakes{BrakeModel::AsGiven};
+    bool aerodynamics{true};     ///< The aerodynamic forces (none if the car has no map and no areas)
+    bool anti_roll_bars{true};   ///< The anti-roll bars, as force elements or on drop links
+
+    /// The car without its drive, brakes and aerodynamics: the chassis on
+    /// its suspension, tyres and steering.
+    static ModelOptions rolling_chassis()
     {
-        return wheel_center_height_eq() + q_susp_eq();
+        ModelOptions o;
+        o.drive = DriveModel::None;
+        o.brakes = BrakeModel::None;
+        o.aerodynamics = false;
+        return o;
     }
 };
 
 // ============================================================================
-// Corner identifiers
+// The vehicle (task 8.3, D77)
 // ============================================================================
 
 enum class Corner { FL = 0, FR = 1, RL = 2, RR = 3 };
 
-// ============================================================================
-// Vehicle model handle (provides convenient access to indices)
-// ============================================================================
+/// A car built in a System by build_vehicle: where its parts are, the parts
+/// themselves (its drive, brakes, aerodynamics, bars), and what a driver does
+/// to it. It owns its drivetrain or powertrain and its brakes; the System's
+/// force elements share them, so that they live as long as either does.
+/// Copies share them too.
+///
+///     System sys;
+///     Vehicle car = build_vehicle(sys, io::load_vehicle("car.json"));
+///     Simulator sim(sys);
+///     car.connect(sim);         // its parts with states of their own
+///     car.place(sim);           // at rest on the road
+///     sim.initialize();
+///     car.set_throttle(0.3);
+///     sim.run(5.0, 1e-3);
+struct Vehicle {
+    VehicleTemplate spec;        ///< What the car was built from
+    ModelOptions options;        ///< How it was modelled
 
-struct VehicleModel {
     BodyIndex chassis_body{1};
-    /// Each corner's carrier: the body on the suspension's slider, which the
-    /// spring pulls and the brake reacts on. Its origin is the wheel centre.
-    std::array<BodyIndex, 4> carrier_bodies{2, 4, 6, 8};
-    /// Each corner's wheel, on its spin joint on the carrier: the tyre's body.
-    std::array<BodyIndex, 4> wheel_bodies{3, 5, 7, 9};
-    std::array<int, 4> wheel_joint_indices{};   ///< The carriers' (suspension) joints
-    int chassis_joint_index{0};
-    std::array<int, 4> susp_q{};   ///< Index of each suspension coordinate in q
-    std::array<int, 4> susp_v{};   ///< Index of each suspension velocity in v
-    std::array<int, 4> spin_v{};   ///< Index of each wheel's spin rate (relative to its carrier) in v
-    std::array<FullTireForce*, 4> tires{};
-    VehicleParams params;
+    std::array<VehicleCorner, 4> corners; ///< FL=0, FR=1, RL=2, RR=3
 
-    /// Index of the chassis height (tz, ISO 8855's up) in q.
-    int chassis_tz_idx() const { return 2; }
+    /// Steering racks of the front and rear axles: present when the axle is
+    /// steered and has linkage suspension (rack body index 0 otherwise).
+    std::array<BodyIndex, 2> rack_body{{0, 0}};
+    std::array<std::shared_ptr<SteeringRack>, 2> rack;
 
-    /// Index of a wheel's suspension coordinate in q.
-    int susp_q_idx(Corner c) const { return susp_q[static_cast<std::size_t>(c)]; }
+    /// Each axle's tyre load at rest, per wheel [N], from the masses the
+    /// builder made and where they lie (task 7.6): what the linkage
+    /// corners' springs were set to carry at their design position.
+    std::array<Real, 2> design_tyre_load{{0.0, 0.0}};
+    /// The torsion of each axle's anti-roll bar on drop links (front, rear;
+    /// null without one): its stiffness and damping are those that give the
+    /// axle's k_arb and c_arb at the wheels.
+    std::array<RotationalSpringDamper*, 2> arb_torsion{{nullptr, nullptr}};
+    /// Each axle's anti-roll bar as a force element (null without one).
+    std::array<AntiRollBar*, 2> anti_roll_bar{{nullptr, nullptr}};
+    /// The aerodynamic forces (null without them).
+    AerodynamicForce* aerodynamics{nullptr};
 
-    /// Index of a wheel's suspension velocity in v.
-    int susp_v_idx(Corner c) const { return susp_v[static_cast<std::size_t>(c)]; }
-    /// Compute Ackermann steering angles for front wheels.
-    /// \param delta  Driver steering input [rad]. Positive = left turn.
-    /// \return {delta_FL, delta_FR}
-    std::pair<Real, Real> ackermann_steering(Real delta) const;
+    /// The front axle's steering column, when the specification's steering
+    /// input is the steering wheel's angle or a torque on it (task 7.7);
+    /// empty (bodies 0) otherwise.
+    SteeringColumn column;
 
-    /// Apply Ackermann steering to front tires.
-    /// \param delta  Driver steering input [rad]. Positive = left turn.
-    void set_front_steering(Real delta);
+    /// What drives and brakes the car, by its options; null when it has not.
+    /// The simple drivetrain is there for a simple drive, simple brakes, or
+    /// both (its engine or its brakes without torque when only one is).
+    std::shared_ptr<Drivetrain> drivetrain;
+    std::shared_ptr<Powertrain> powertrain;
+    std::shared_ptr<BrakeSystem> brakes;
 
-    /// Set all four tire steering angles individually.
-    void set_steering_angles(Real fl, Real fr, Real rl, Real rr);
+    // --- Named access ---
 
-    /// Clear all steering (set all angles to zero).
-    void clear_steering();
+    VehicleCorner& corner(Corner c) { return corners[static_cast<std::size_t>(c)]; }
+    const VehicleCorner& corner(Corner c) const { return corners[static_cast<std::size_t>(c)]; }
+    FullTireForce* tire(int c) { return corners[static_cast<std::size_t>(c)].tire; }
+    const FullTireForce* tire(int c) const { return corners[static_cast<std::size_t>(c)].tire; }
+    BodyIndex wheel(int c) const { return corners[static_cast<std::size_t>(c)].wheel_body; }
+    BodyIndex upright(int c) const { return corners[static_cast<std::size_t>(c)].upright_body; }
 
-    /// Put every tyre on `road` (mbd/forces/road.hpp); each starts on a level
-    /// road at height 0.
+    // --- In a simulator ---
+
+    /// Attach the car's drive and brakes to a simulator of its System (once:
+    /// MBD-V012 the second time) and start them from its state. The other
+    /// parts are in the System since build_vehicle.
+    void connect(kernel::Simulator& sim);
+
+    /// Place the car at rest at its static equilibrium, its drive and brakes
+    /// started there: the simulator's state is set and its kinematics
+    /// refreshed.
+    ///
+    /// Each linkage corner at its design position, which its spring was set to
+    /// hold under design_tyre_load, each simple corner at its spring's length
+    /// under its load less its wheel's weight, the chassis raised and pitched
+    /// so that every wheel centre is at its tyre's loaded radius above the
+    /// road. At rest there to within the gravity's small turn into the pitched
+    /// chassis's axes.
+    void place(kernel::Simulator& sim) const;
+
+    /// Give the car, where it stands, the speed V [m/s] along its heading in
+    /// the horizontal plane: the chassis's velocity, its wheels rolling
+    /// freely, its drive and brakes started there. Its other speeds are zero.
+    void set_speed(kernel::Simulator& sim, Real V) const;
+
+    /// Set every wheel spinning at its free-rolling rate for the simulator's
+    /// present state (set_free_rolling): after giving the chassis a speed, so
+    /// that the tyres do not start by skidding.
+    void roll_wheels(kernel::Simulator& sim) const;
+
+    /// Start the drive and the brakes from the simulator's present state, if
+    /// they are connected: the gear, the engine's and the driveline's speeds,
+    /// no line pressure, no wheel locked.
+    void start(kernel::Simulator& sim) const;
+
+    /// The chassis's velocity along its own X axis [m/s].
+    Real speed(const kernel::Simulator& sim) const;
+
+    /// The states of its elements (the tyres' deflections, the top mounts')
+    /// as a simulator starts them: place and set_speed call it.
+    void reset_states(kernel::Simulator& sim) const;
+
+    // --- What a driver does ---
+
+    /// 0 to 1; MBD-V012 for a car without a drive.
+    void set_throttle(Real throttle);
+    /// 0 to 1, the pedal; MBD-V012 for a car without brakes.
+    void set_brake(Real pedal);
+
+    /// Steer by delta, the angle of a single front wheel at the axle's centre
+    /// (bicycle model). Simple corners get their Ackermann angle directly as
+    /// tyre steer angle. Linkage axles move their rack by delta times the
+    /// axle's mean calibrated ratio; the toe of each wheel then follows from
+    /// the linkage geometry. Takes effect at the next step's projection.
+    ///
+    /// With a steering wheel (task 7.7): its angle is held at steering_ratio
+    /// delta (WheelAngle), a step that the column passes on to the pinion and
+    /// the rack dynamically; a steered rear axle's rack as before. A car
+    /// steered by a torque (WheelTorque) throws MBD-V005: use
+    /// set_steering_torque or steer.
+    void set_steering(Real delta);
+
+    /// Steer the front axle by a function of time (task 7.7): its rack's
+    /// travel [m] (RackTravel), its steering wheel's angle [rad] (WheelAngle)
+    /// or the torque on it [N m] (WheelTorque). Its rate and acceleration
+    /// enter the equations of motion. Throws MBD-V005 for a car whose front
+    /// axle is not steered by a rack.
+    void steer(const kernel::TimeFunction& f);
+
+    /// Hold a torque on the steering wheel [N m], positive turning it left
+    /// (WheelTorque; MBD-V005 otherwise).
+    void set_steering_torque(Real torque);
+
+    void clear_steering()
+    {
+        set_steering(0.0);
+    }
+
+    /// Put every tyre, and the aerodynamics' ride heights, on `road`
+    /// (mbd/forces/road.hpp); they start on a level road at height 0.
     void set_road(const std::shared_ptr<const Road>& road);
 };
 
-/// Set every wheel of the vehicle spinning at its free-rolling rate for the
-/// simulator's present state (set_free_rolling): after giving the chassis a
-/// speed, so that the tyres do not start by skidding.
-void roll_wheels(kernel::Simulator& sim, const VehicleModel& vm);
-
 // ============================================================================
-// Builder function
+// Builder: internal helpers
 // ============================================================================
 
-/// Build a simplified vehicle on a kernel system. Returns a VehicleModel
-/// with indices for easy access. The vehicle layer uses ISO 8855 axes (X
-/// forward, Y left, Z up; mbd/vehicle/axes.hpp): the model's gravity is set
-/// to -Z. The tyres start on a level road at height 0; set_road gives them
-/// another.
-VehicleModel build_simple_vehicle(kernel::System& sys,
-                                         const VehicleParams& p = VehicleParams{});
+namespace detail {
 
-/// Put the simulator's state at the static equilibrium of the vehicle, at rest.
-void set_vehicle_equilibrium(kernel::Simulator& sim, const VehicleModel& vm);
+/// Mirror a hardpoint for the right side of the vehicle: ISO 8855 has +Y to
+/// the left, so right side hardpoints have Y negated (mbd::mirrored).
+inline Vec3 mirror_y(const Vec3& v) { return mirrored(v); }
+
+/// Build a simple (prismatic) corner.
+VehicleCorner build_simple_corner(
+    kernel::System& sys,
+    BodyIndex chassis_body,
+    const Vec3& mount_pos_chassis,
+    const AxleConfig& axle,
+    const std::string& name);
+
+/// A corner's mechanism parameters from its axle's hardpoints, on one side:
+/// a double wishbone, a McPherson strut, a five-link, a trailing arm, and a
+/// solid axle (the whole axle), all in the vehicle frame.
+DoubleWishboneParams make_dwb_params_for_corner(const AxleConfig& ax, bool is_right_side);
+McPhersonParams make_mcpherson_params_for_corner(const AxleConfig& ax, bool is_right_side);
+MultilinkParams make_five_link_params_for_corner(const AxleConfig& ax, bool is_right_side);
+TrailingArmParams make_trailing_arm_params_for_corner(const AxleConfig& ax, bool is_right_side);
+SolidAxleParams make_solid_axle_params(const AxleConfig& ax);
+
+/// The mechanism of one linkage corner (double wishbone, McPherson,
+/// five-link, trailing arm) on `chassis_body`, as build_vehicle makes it
+/// (task 7.6): its bodies, joints and constraints, its wheel, a pushrod's
+/// rocker, and where its spring unit's ends and its drop link are; not its
+/// spring unit nor its tyre. The tie rod's (toe link's) inner point is on
+/// `tierod_body`. Throws MBD-V002 for a steered trailing arm.
+VehicleCorner build_linkage_corner(kernel::System& sys, BodyIndex chassis_body, const AxleConfig& ax,
+                                  bool is_right_side, BodyIndex tierod_body, const std::string& name);
+
+/// A solid axle's mechanism, its two wheels and its spring units' ends (left
+/// corner first); not its spring units nor its tyres. Throws MBD-V002 for a
+/// steered solid axle.
+std::array<VehicleCorner, 2> build_solid_axle_corners(kernel::System& sys, BodyIndex chassis_body,
+                                                     const AxleConfig& ax, const std::string& name);
+
+/// One half of an anti-roll bar on drop links, on the side of `corner` (the
+/// right side mirrored): the half on a hinge about Y at its bearing on the
+/// chassis, its frame there with the chassis's axes at the reference, and its
+/// drop link to the corner. The torsion between the halves is added by
+/// build_vehicle, once the bar's motion is known.
+void build_anti_roll_bar_half(kernel::System& sys, BodyIndex chassis_body, const AxleConfig& ax,
+                              VehicleCorner& corner, bool is_right_side);
+
+/// The mass of a steering rack [kg] (add_steering_rack).
+inline constexpr Real steering_rack_mass = 1.0;
+
+/// True when the axle's anti-roll bar acts through drop links: asked for,
+/// on a linkage (a simple corner has nothing for a drop link to meet).
+inline bool anti_roll_bar_on_links(const AxleConfig& ax)
+{
+    return ax.arb_links.enabled && ax.suspension_type != SuspensionType::Simple;
+}
+
+/// How a linkage corner's parts move with its wheel at the design position,
+/// per unit of wheel-centre travel up (task 7.6): one side, or a solid axle's
+/// two in heave.
+struct CornerMotion {
+    int sides{1};
+    std::array<Real, 2> spring_length{{0.0, 0.0}};   ///< Each spring unit's length [m]
+    std::array<Real, 2> spring_rate{{0.0, 0.0}};     ///< Its rate of extension [m/m]: the motion ratio
+    std::array<Real, 2> contact_rate{{0.0, 0.0}};    ///< The rate of rise of each tyre's contact point [m/m]
+    /// Each upright's turn about its tyre's heading [rad/m]: the camber's
+    /// rate, along which the tyre's overturning moment does work.
+    std::array<Real, 2> camber_rate{{0.0, 0.0}};
+    std::array<Real, 2> bar_rate{{0.0, 0.0}};        ///< Each anti-roll bar half's turn about Y [rad/m]
+    /// sum of m_i dz_i/dt over the moving bodies: the rate at which their
+    /// weight does work, over g [kg].
+    Real weight_rate{0.0};
+};
+
+/// The motion of axle `axle`'s left corner (0 front, 1 rear; or of a solid
+/// axle) of `tmpl` at its design position, the tyres at `loaded_radius`, from
+/// the velocities of build_corner_rig's mechanism (Kinematics). Throws
+/// MBD-V003 when the mechanism does not solve or its spring unit does not
+/// move with the wheel.
+CornerMotion corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius);
+
+/// The force (pushing apart, [N]) each spring unit must carry for the
+/// corner to rest at its design position with each tyre carrying
+/// tyre_load, by virtual work along the motion: the springs' power, the
+/// tyres' and the weights' add to zero,
+///     F sum(spring_rate) + tyre_load sum(contact_rate)
+///       + overturning (camber_rate[0] - camber_rate[1]) - g weight_rate = 0,
+/// overturning the left tyre's moment about its heading at rest (the right
+/// one's is its mirror image).
+Real design_spring_force(const CornerMotion& m, Real tyre_load, Real overturning);
+
+/// Add the corner's spring unit between its ends: the spring (free length
+/// so that it pushes with design_force at design_length), the damper (or a
+/// MaxwellDamper with the top mount), and the stops, each measured from
+/// design_length. Fills the corner's spring, stops, top_mount and design
+/// values.
+void add_spring_unit(kernel::System& sys, const AxleConfig& ax, VehicleCorner& corner, Real design_force,
+                     Real design_length);
+
+/// A steering rack: a light bar sliding along the chassis Y (lateral) axis,
+/// positive travel to the left, its frame the chassis frame at zero travel,
+/// driven by its command when `rack` is not null.
+BodyIndex add_steering_rack(kernel::System& sys, BodyIndex chassis_body,
+                                   const std::shared_ptr<SteeringRack>& rack,
+                                   const std::string& name, const Vec3& mass_centre = Vec3::Zero());
+
+/// A steering column on `chassis_body` for the rack `rack_body` (task 7.7):
+/// the pinion and the steering wheel, each on a hinge about the column's
+/// axis through the chassis frame's origin; the pinion geared to the rack by
+/// a JointCoupler, rack travel = pinion_ratio times the pinion's angle; the
+/// column's torsion spring between them; the rack's stops at +-rack_limit; and
+/// the input: a driver on the steering wheel's hinge (WheelAngle) or a torque
+/// on it (WheelTorque), each following the column's command. Throws MBD-V005
+/// for RackTravel, a column axis along the rack, or a ratio of zero.
+SteeringColumn add_steering_column(kernel::System& sys, BodyIndex chassis_body, BodyIndex rack_body,
+                                   const SteeringConfig& config, Real pinion_ratio, Real rack_limit);
+
+/// Rack travel per radian of toe for one corner: the corner alone on a fixed
+/// chassis, its rack moved by 5 mm, the toe measured before and after.
+/// Returns 0 if the mechanism cannot be solved or is not on a rack.
+Real calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax, bool is_right);
+
+} // namespace detail
+
+// ============================================================================
+// Main builder function
+// ============================================================================
+
+/// Build a complete vehicle on a kernel system from a template.
+///
+/// The builder creates:
+///   - Chassis on a free joint (the System's next body)
+///   - A steering rack for each steered axle with linkage suspension
+///   - 4 corners with suspension, springs, dampers, and tires, each wheel on
+///     its spin joint on the corner's upright (task 7.3)
+///   - its anti-roll bars and aerodynamic forces, and its drive and brakes,
+///     as `options` say; Vehicle::connect attaches the last two to a simulator
+///
+/// The vehicle layer uses ISO 8855 axes (X forward, Y left, Z up; plan task
+/// 7.1, mbd/vehicle/axes.hpp): the model's gravity is set to -Z. The tyres
+/// start on a level road at height 0; Vehicle::set_road gives them another.
+Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& spec, const ModelOptions& options = ModelOptions());
+
+// ============================================================================
+// Kinematic analysis helper: build standalone corner for sweep
+// ============================================================================
+
+/// Build a standalone DWB corner (ground-mounted) for kinematic analysis,
+/// with its bump driver (see Kinematics). Returns the corner handle and the
+/// index of the bump driver.
+std::pair<DoubleWishboneCorner, std::size_t> build_dwb_for_analysis(
+    kernel::System& sys,
+    const VehicleTemplate& tmpl,
+    int corner_idx);
+
+/// Build a standalone McPherson corner for kinematic analysis.
+std::pair<McPhersonCorner, std::size_t> build_mcpherson_for_analysis(
+    kernel::System& sys,
+    const VehicleTemplate& tmpl,
+    int corner_idx);
+
+/// A linkage corner of a template alone on a fixed chassis, for analysis
+/// (task 7.6): what build_corner_rig made.
+struct CornerRig {
+    BodyIndex chassis_body{1};                ///< On a fixed joint at the world's origin
+    std::vector<VehicleCorner> corners;        ///< One, or a solid axle's two (left first)
+    std::vector<std::size_t> drivers;         ///< The bump drivers, one per corner, in sys.constraints
+};
+
+/// The corner `corner_idx` (FL = 0, FR, RL, RR) of `tmpl` as build_vehicle
+/// makes its mechanism, on a fixed chassis, its tie rod on the chassis, with
+/// a bump driver per wheel holding the wheel centre's height at its design
+/// value plus t; no spring unit,
+/// tyre or anti-roll bar torsion, but an anti-roll bar's half and drop link
+/// if the axle has them. A solid axle comes whole, both drivers +t (heave).
+/// Throws MBD-V002 for a simple corner.
+CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int corner_idx);
 
 } // namespace mbd

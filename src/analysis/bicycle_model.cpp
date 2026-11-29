@@ -1,17 +1,25 @@
 #include "mbd/analysis/bicycle_model.hpp"
 
+#include "mbd/vehicle/vehicle.hpp"
+
 namespace mbd {
 
-BicycleModelParams BicycleModelParams::FromVehicle(const VehicleParams& vp)
+BicycleModelParams BicycleModelParams::FromVehicle(const VehicleTemplate& spec)
 {
     BicycleModelParams bp;
-    bp.mass = vp.total_mass();
-    bp.front_axle_x = vp.front_axle_x;
-    bp.rear_axle_x  = vp.rear_axle_x;
-    // The vehicle's tyre, reduced to the simple formula (task 7.4).
-    bp.tire_front = vp.tyre_model ? PacejkaTireParams::FromTyreModel(*vp.tyre_model)
-                                  : PacejkaTireParams::FromMagicFormula(vp.tyre);
-    bp.tire_rear  = bp.tire_front;
+    bp.mass = spec.total_mass();
+    kernel::System sys;
+    const Vehicle car = build_vehicle(sys, spec, ModelOptions::rolling_chassis());
+    const Real front = car.design_tyre_load[0], rear = car.design_tyre_load[1];
+    bp.front_axle_x = spec.wheelbase() * rear / (front + rear);
+    bp.rear_axle_x = spec.wheelbase() * front / (front + rear);
+    // The car's tyres, reduced to the simple formula (task 7.4).
+    const auto reduced = [](const AxleConfig& ax) {
+        return ax.tyre_model ? PacejkaTireParams::FromTyreModel(*ax.tyre_model)
+                             : PacejkaTireParams::FromMagicFormula(ax.tyre);
+    };
+    bp.tire_front = reduced(spec.front_axle);
+    bp.tire_rear = reduced(spec.rear_axle);
     return bp;
 }
 

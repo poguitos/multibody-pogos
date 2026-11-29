@@ -46,17 +46,20 @@
 #include "mbd/core/core.hpp"
 #include "mbd/forces/force_element.hpp"
 #include "mbd/vehicle/drivetrain_params.hpp"
-#include "mbd/vehicle/vehicle.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/forces/tire.hpp"
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/kernel/state_element.hpp"
 
-#include <array>
-#include <vector>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
+#include <memory>
+#include <vector>
 
 namespace mbd {
+
+struct Vehicle;
 
 // ============================================================================
 // Drivetrain class
@@ -86,6 +89,10 @@ public:
     int current_gear{1};   ///< 1-indexed
     /// Wheels held at rest by their brakes.
     std::array<bool, 4> wheel_locked{{false, false, false, false}};
+
+    /// The torque that something else drives each wheel with (a Powertrain),
+    /// for the decision to lock and release; none if not set.
+    std::function<Real(int corner)> other_drive_torque;
 
     /// How fast a locked wheel's brake takes the spin its upright's turning
     /// leaves within a step to rest [s]: its damping is the wheel's inertia
@@ -131,10 +138,7 @@ public:
 
     /// Set the wheels spinning at free rolling for the vehicle's present
     /// speed (roll_wheels), and the gear for that speed.
-    void initialize(kernel::Simulator& sim, const VehicleModel& vm);
-
-    /// Initialize from a VehicleHandle (template-built vehicle).
-    void initialize(kernel::Simulator& sim, const VehicleHandle& vh);
+    void initialize(kernel::Simulator& sim, const Vehicle& car);
 
     // --- As a state element of the simulator: no states, its end_step ---
 
@@ -164,21 +168,29 @@ public:
     /// attached as a state element for its end_step. `chassis` takes the
     /// drive torques' reactions. Call initialize() first. The drivetrain
     /// must outlive the simulator and its system.
-    void connect(kernel::Simulator& sim, BodyIndex chassis, const Corners& corners);
-    void connect(kernel::Simulator& sim, const VehicleModel& vm);
-    /// Connect to a simulator using a VehicleHandle.
-    void connect(kernel::Simulator& sim, const VehicleHandle& vh);
+    /// With `keep`, the force element holds it, so that what it points to
+    /// lives as long as the system (a Vehicle passes its own drivetrain).
+    void connect(kernel::Simulator& sim, BodyIndex chassis, const Corners& corners,
+                 std::shared_ptr<const void> keep = nullptr);
+    void connect(kernel::Simulator& sim, const Vehicle& car);
+    bool connected() const { return sim_ != nullptr; }
+
+    /// Start from the simulator's present state: the wheels' spins read, the
+    /// gear chosen for them, no wheel locked.
+    void start(const kernel::Simulator& sim);
 
 private:
     /// Mean of the driven wheels' spins.
     Real driven_wheel_speed(const std::array<Real, 4>& omega) const;
     Real driven_wheel_speed() const { return driven_wheel_speed(wheel_omega); }
 
-    static Corners corners_of(const VehicleModel& vm);
-    static Corners corners_of(const VehicleHandle& vh);
+    static Corners corners_of(const Vehicle& car);
 
     /// The bodies acted on, and the wheels' inertias from the model.
     void set_corners(const kernel::Simulator& sim, BodyIndex chassis, const Corners& corners);
+
+    /// What end_step remembers, as after a step that ended at these spins.
+    void from_rest(Real t);
 
     /// Initialize: roll the wheels already done, the spins read and the gear
     /// chosen for them.

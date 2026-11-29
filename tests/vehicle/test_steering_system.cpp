@@ -24,7 +24,7 @@
 #include "mbd/kernel/statics.hpp"
 #include "mbd/kernel/validate.hpp"
 #include "mbd/vehicle/axes.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
@@ -206,9 +206,9 @@ TEST_CASE("Steering: the rack moves as one piece, geared to the pinion, its rate
     kernel::System sys;
     const BodyIndex chassis = fixed_chassis(sys);
     const BodyIndex rack = detail::add_steering_rack(sys, chassis, nullptr, "rack");
-    std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, rack, "L"),
+    std::array<VehicleCorner, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, rack, "L"),
                                   detail::build_linkage_corner(sys, chassis, ax, true, rack, "R")};
-    for (const CornerHandle& corner : c) {
+    for (const VehicleCorner& corner : c) {
         sys.constraints.push_back(hold_height(corner.upright_body, ax.wheel_centre.z()));
     }
     const Real per_rad = 0.5 * (detail::calibrate_rack(t, ax, false) + detail::calibrate_rack(t, ax, true));
@@ -325,9 +325,9 @@ TEST_CASE("Steering: Ackermann behaviour emerges from the steering arms' geometr
         command->follow(kernel::TimeFunction([](Real tt) { return tt; }, [](Real) { return 1.0; },
                                              [](Real) { return 0.0; }));
         const BodyIndex rack = detail::add_steering_rack(sys, chassis, command, "rack");
-        std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, rack, "L"),
+        std::array<VehicleCorner, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, rack, "L"),
                                       detail::build_linkage_corner(sys, chassis, ax, true, rack, "R")};
-        for (const CornerHandle& corner : c) sys.constraints.push_back(hold_height(corner.upright_body));
+        for (const VehicleCorner& corner : c) sys.constraints.push_back(hold_height(corner.upright_body));
         Kinematics k(sys);
         // Each side's kingpin, arm and rack end in the plane.
         const Vec3 K_L(x_f, ky, 0.0), K_R(x_f, -ky, 0.0);
@@ -399,7 +399,7 @@ TEST_CASE("Steering: a car steered by its wheel's angle or by a torque", "[vehic
         VehicleTemplate t = VehicleTemplate::SportsCar();
         t.steering.input = input;
         kernel::System sys;
-        VehicleHandle vh = build_vehicle(sys, t);
+        Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
         const kernel::ValidationReport r = kernel::validate(sys);
         INFO(r.summary());
         CHECK(r.ok());
@@ -417,7 +417,7 @@ TEST_CASE("Steering: a car steered by its wheel's angle or by a torque", "[vehic
 
         // At rest and settled, then steered: the car turns left.
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         REQUIRE(kernel::static_equilibrium(sim).converged);
         if (input == SteeringInput::WheelAngle) {
@@ -437,7 +437,7 @@ TEST_CASE("Steering: a car steered by its wheel's angle or by a torque", "[vehic
     VehicleTemplate t = VehicleTemplate::SportsCar();
     t.steering.input = SteeringInput::WheelTorque;
     kernel::System sys;
-    VehicleHandle vh = build_vehicle(sys, t);
+    Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     auto error_of = [](auto f) {
         try {
             f();
@@ -448,6 +448,6 @@ TEST_CASE("Steering: a car steered by its wheel's angle or by a torque", "[vehic
     };
     CHECK_THAT(error_of([&vh] { vh.set_steering(0.1); }), ContainsSubstring("MBD-V005"));
     kernel::System sys2;
-    VehicleHandle rack_car = build_vehicle(sys2, VehicleTemplate::SportsCar());
+    Vehicle rack_car = build_vehicle(sys2, VehicleTemplate::SportsCar(), ModelOptions::rolling_chassis());
     CHECK_THAT(error_of([&rack_car] { rack_car.set_steering_torque(1.0); }), ContainsSubstring("MBD-V005"));
 }

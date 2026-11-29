@@ -18,7 +18,7 @@
 #include "mbd/kernel/algorithms.hpp"
 #include "mbd/vehicle/brakes.hpp"
 #include "mbd/vehicle/powertrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::WithinRel;
 using namespace mbd;
@@ -42,7 +42,7 @@ Rates design_rates(const VehicleTemplate& t, int corner)
     const VecX v = k.velocities();
     kernel::Data data(sys.model);
     kernel::forward_kinematics(sys.model, data, k.q, v);
-    const CornerHandle& c = rig.corners[0];
+    const VehicleCorner& c = rig.corners[0];
     const RigidBodyState u = kernel::body_state(data, c.upright_body);
     return {u.w_WB, u.v_WB + u.w_WB.cross(u.q_WB * c.wheel_center_in_upright)};
 }
@@ -193,9 +193,9 @@ TEST_CASE("Subsystems: the brakes hold the car against the powertrain while the 
 {
     const VehicleTemplate t = VehicleTemplate::DefaultSedan();
     kernel::System sys;
-    VehicleHandle vh = build_vehicle(sys, t);
+    Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
 
     PowertrainParams pp;

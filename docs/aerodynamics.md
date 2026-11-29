@@ -10,7 +10,7 @@ what it leaves out.
 | What | Where |
 |---|---|
 | The element, its settings and the map | `mbd/forces/aerodynamics.hpp` (`AerodynamicForce`, `AeroParams`, `AeroMap`) |
-| On a template car | `ChassisConfig`'s `CdA`, `ClA`, `aero_*` and `aero_map`; `VehicleHandle::install_aerodynamics` |
+| On a template car | `ChassisConfig`'s `CdA`, `ClA`, `aero_*` and `aero_map`; `Vehicle::aerodynamics` |
 | Tests | `tests/forces/test_aerodynamics.cpp` |
 
 ## What is modelled
@@ -59,7 +59,8 @@ map->values = /* 27 sets of six, the front ride height's index changing fastest 
 tmpl.chassis.aero_map = map;
 tmpl.chassis.aero_front_point = mbd::Vec3(0.15, 0.0, 0.05);   // vehicle frame
 tmpl.chassis.aero_rear_point = mbd::Vec3(-2.75, 0.0, 0.05);
-mbd::AerodynamicForce* aero = vehicle.install_aerodynamics(sys);
+mbd::Vehicle vehicle = mbd::build_vehicle(sys, tmpl);
+mbd::AerodynamicForce* aero = vehicle.aerodynamics;
 aero->params.wind = [](const mbd::Vec3& p) { return mbd::Vec3(0.0, p.x() > 200.0 ? -8.0 : 0.0, 0.0); };
 ```
 

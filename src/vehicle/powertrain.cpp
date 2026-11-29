@@ -5,7 +5,7 @@
 #include <string>
 #include <utility>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 namespace mbd {
 
@@ -62,7 +62,9 @@ namespace {
 
 class PowertrainTorques final : public ForceElement {
 public:
-    PowertrainTorques(const Powertrain& p, std::vector<BodyIndex> bodies) : p_(p), bodies_(std::move(bodies)) {}
+    PowertrainTorques(const Powertrain& p, std::vector<BodyIndex> bodies, std::shared_ptr<const void> keep)
+        : p_(p), bodies_(std::move(bodies)), keep_(std::move(keep))
+    {}
     const char* name() const override { return "powertrain"; }
     std::vector<BodyIndex> bodies() const override { return bodies_; }
     void apply(const std::vector<RigidBodyState>& states, std::vector<RigidBodyForces>& forces) const override
@@ -73,6 +75,7 @@ public:
 private:
     const Powertrain& p_;
     std::vector<BodyIndex> bodies_;
+    std::shared_ptr<const void> keep_;
 };
 
 /// The driven axles (0 front, 1 rear) of a layout.
@@ -347,7 +350,8 @@ void Powertrain::end_step(const kernel::Simulator&, Real t, kernel::VecRef x)
     }
 }
 
-void Powertrain::connect(kernel::Simulator& sim, BodyIndex chassis, const std::array<Corner, 4>& corners)
+void Powertrain::connect(kernel::Simulator& sim, BodyIndex chassis, const std::array<Corner, 4>& corners,
+                         std::shared_ptr<const void> keep)
 {
     chassis_ = chassis;
     corners_ = corners;
@@ -357,9 +361,14 @@ void Powertrain::connect(kernel::Simulator& sim, BodyIndex chassis, const std::a
         bodies.push_back(c.housing);
     }
     sim.attach(*this);
-    sim.system.force_elements.push_back(std::make_shared<PowertrainTorques>(*this, std::move(bodies)));
+    sim.system.force_elements.push_back(std::make_shared<PowertrainTorques>(*this, std::move(bodies), std::move(keep)));
     sim_ = &sim;
+    start(sim);
+}
 
+void Powertrain::start(kernel::Simulator& sim)
+{
+    shift_start_ = -1.0;
     // The states: the driveline at the wheels' spins, the engine at idle or
     // the speed they give, if higher; untwisted shafts.
     std::size_t me = 0;
@@ -381,15 +390,16 @@ void Powertrain::connect(kernel::Simulator& sim, BodyIndex chassis, const std::a
     t_ = sim.time;
 }
 
-void Powertrain::connect(kernel::Simulator& sim, const VehicleHandle& vh)
+void Powertrain::connect(kernel::Simulator& sim, const Vehicle& vh)
 {
     std::array<Corner, 4> corners{};
     for (std::size_t c = 0; c < 4; ++c) {
-        const CornerHandle& h = vh.corners[c];
+        const VehicleCorner& h = vh.corners[c];
         corners[c] = {h.wheel_body, h.upright_body,
                       h.type == SuspensionType::SolidAxle ? h.upright_body : vh.chassis_body};
     }
-    connect(sim, vh.chassis_body, corners);
+    connect(sim, vh.chassis_body, corners,
+            vh.powertrain.get() == this ? std::shared_ptr<const void>(vh.powertrain) : nullptr);
 }
 
 } // namespace mbd

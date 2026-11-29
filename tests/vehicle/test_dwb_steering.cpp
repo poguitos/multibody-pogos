@@ -2,7 +2,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/analysis/position_kinematics.hpp"
 
 // Steering of linkage suspensions through the steering rack, on the kernel
@@ -26,11 +26,11 @@ namespace
     {
         using namespace mbd;
         kernel::System sys;
-        auto vh = build_vehicle(sys, all_dwb_sedan());
+        auto vh = build_vehicle(sys, all_dwb_sedan(), ModelOptions::rolling_chassis());
 
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         vh.set_steering(delta);
         sim.initialize();   // the projection moves the rack and the linkage
 
@@ -51,7 +51,7 @@ TEST_CASE("DWB steering: calibration produces nonzero ratio for steered DWB corn
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, all_dwb_sedan());
+    auto vh = build_vehicle(sys, all_dwb_sedan(), ModelOptions::rolling_chassis());
 
     // Front corners are steered
     REQUIRE(std::abs(vh.corners[0].rack_per_rad) > 1e-6);
@@ -67,7 +67,7 @@ TEST_CASE("DWB steering: Simple corners have zero calibration", "[dwb_steer][cal
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan());   // all Simple
+    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan(), ModelOptions::rolling_chassis());   // all Simple
 
     for (int c = 0; c < 4; ++c) {
         REQUIRE_FALSE(vh.corners[c].on_rack);
@@ -125,7 +125,7 @@ TEST_CASE("DWB steering: clear_steering restores tie rod position",
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, all_dwb_sedan());
+    auto vh = build_vehicle(sys, all_dwb_sedan(), ModelOptions::rolling_chassis());
     REQUIRE(vh.rack[0] != nullptr);
 
     vh.set_steering(0.05);
@@ -156,7 +156,7 @@ TEST_CASE("DWB steering: mixed suspension steering works correctly",
     tmpl.rear_axle.suspension_type  = SuspensionType::Simple;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     // Front DWB should have calibrated ratio; rear Simple should not
     REQUIRE(std::abs(vh.corners[0].rack_per_rad) > 1e-6);
@@ -187,7 +187,7 @@ TEST_CASE("DWB steering: the rack's toe matches its calibration on a pinned chas
 
     const auto tmpl = all_dwb_sedan();
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::System pinned;
     const BodyIndex chassis = pinned.model.add_body(

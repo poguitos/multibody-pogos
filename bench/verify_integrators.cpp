@@ -39,7 +39,7 @@
 #include "mbd/kernel/linearization.hpp"
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 #include "kernel/bushed_pendulum.hpp"
 #include "kernel/four_bar.hpp"
@@ -789,7 +789,7 @@ void heavy_top()
 /// start, both held. Observed: the chassis's position.
 struct SedanCase : Case {
     System sys;
-    VehicleHandle vh;
+    Vehicle vh;
     std::unique_ptr<Simulator> s;
     std::unique_ptr<Drivetrain> dt;
     SedanCase()
@@ -797,9 +797,9 @@ struct SedanCase : Case {
         auto tmpl = VehicleTemplate::DefaultSedan();
         tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
         tmpl.rear_axle.suspension_type = SuspensionType::DoubleWishbone;
-        vh = build_vehicle(sys, tmpl);
+        vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         s = std::make_unique<Simulator>(sys);
-        set_vehicle_equilibrium(*s, vh);
+        vh.place(*s);
         vh.set_steering(0.02);
         s->initialize();
         dt = std::make_unique<Drivetrain>(tmpl.drivetrain);

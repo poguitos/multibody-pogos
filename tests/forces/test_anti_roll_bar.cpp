@@ -2,7 +2,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 
 // Anti-roll bars, on the kernel (plan task 2.7).
@@ -74,12 +74,13 @@ TEST_CASE("ARB: zero force at reference configuration", "[arb][static]")
     tmpl.rear_axle.k_arb  = 25000.0;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
 
-    auto [front_arb, rear_arb] = vh.install_anti_roll_bars(sys, sim.states());
+    AntiRollBar* front_arb = vh.anti_roll_bar[0];
+    AntiRollBar* rear_arb = vh.anti_roll_bar[1];
     REQUIRE(front_arb != nullptr);
     REQUIRE(rear_arb != nullptr);
 
@@ -163,18 +164,14 @@ TEST_CASE("ARB: reduces roll angle in steady-state cornering",
         tmpl.rear_axle.k_arb  = k_arb;
 
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         const int v_forward = sys.model.idx_v[vh.chassis_body] + 3;
         sim.v(v_forward) = 15.0; // forward 15 m/s
         sim.initialize();
-
-        if (k_arb > 0.0) {
-            vh.install_anti_roll_bars(sys, sim.states());
-        }
 
         // Speed controller
         sim.force_callback = [&](kernel::Simulator& s, Real, VecX& tau) {
@@ -237,18 +234,14 @@ TEST_CASE("ARB: does not affect symmetric straight-line driving",
         tmpl.rear_axle.k_arb  = k_arb;
 
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         const int v_forward = sys.model.idx_v[vh.chassis_body] + 3;
         sim.v(v_forward) = 10.0;
         sim.initialize();
-
-        if (k_arb > 0.0) {
-            vh.install_anti_roll_bars(sys, sim.states());
-        }
 
         sim.force_callback = [&](kernel::Simulator& s, Real, VecX& tau) {
             tau(v_forward) += 500.0 * (10.0 - forward_speed(s, vh.chassis_body));

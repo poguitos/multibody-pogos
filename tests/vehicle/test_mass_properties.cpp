@@ -14,7 +14,7 @@
 #include "mbd/kernel/algorithms.hpp"
 #include "mbd/vehicle/mass_properties.hpp"
 #include "mbd/vehicle/suspension/mass.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace mbd;
@@ -79,9 +79,9 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
     };
 
     kernel::System sys;
-    const VehicleHandle vh = build_vehicle(sys, t);
+    const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     const MassReport r = mass_report(sim, vh);
     std::ostringstream text;
     text << r;
@@ -152,7 +152,7 @@ TEST_CASE("Mass properties: the roll-up report matches the inputs", "[mass]")
     // centres; its tyres are at their loaded radius r_a = R_a - W_a / k_a; the
     // chassis is pitched by theta, sin(theta) = (r_r - r_f) / (x_f - x_r) (the
     // wheel centres at one height), its origin at h = r_f + x_f sin(theta) -
-    // z_w cos(theta) (set_vehicle_equilibrium). A point p of the chassis frame
+    // z_w cos(theta) (Vehicle::place). A point p of the chassis frame
     // is then at world X = p_x cos(theta) + p_z sin(theta), Z = h - p_x
     // sin(theta) + p_z cos(theta).
     const Real m_front = M * (cg.x() - x_r) / (x_f - x_r);
@@ -224,7 +224,7 @@ TEST_CASE("Mass properties: a double wishbone's unsprung mass from positions", "
 {
     VehicleTemplate t = VehicleTemplate::SportsCar();
     kernel::System car;
-    const VehicleHandle vh = build_vehicle(car, t);
+    const Vehicle vh = build_vehicle(car, t, ModelOptions::rolling_chassis());
 
     kernel::System sys;
     const CornerRig rig = build_corner_rig(sys, t, 0);
@@ -278,7 +278,7 @@ TEST_CASE("Mass properties: a double wishbone's unsprung mass from positions", "
 
     // The whole car: its corners carry its mass, every body is counted.
     kernel::Simulator sim(car);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     const MassReport r = mass_report(sim, vh);
     std::ostringstream text;
     text << r;
@@ -349,5 +349,5 @@ TEST_CASE("Mass properties: the chassis body", "[mass]")
     VehicleTemplate t = VehicleTemplate::DefaultSedan();
     t.chassis.inertia = Mat3(Vec3(100.0, 200.0, 2200.0).asDiagonal());
     kernel::System sys;
-    CHECK_THROWS_WITH(build_vehicle(sys, t), ContainsSubstring("MBD-V008"));
+    CHECK_THROWS_WITH(build_vehicle(sys, t, ModelOptions::rolling_chassis()), ContainsSubstring("MBD-V008"));
 }

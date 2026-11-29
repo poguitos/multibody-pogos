@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 #include "mbd/kernel/validate.hpp"
 
@@ -25,7 +25,7 @@ namespace
         return n;
     }
 
-    mbd::Real forward_speed(const mbd::kernel::Simulator& sim, const mbd::VehicleHandle& vh)
+    mbd::Real forward_speed(const mbd::kernel::Simulator& sim, const mbd::Vehicle& vh)
     {
         const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
         return s.v_WB.dot(s.q_WB * mbd::Vec3::UnitX());
@@ -33,13 +33,13 @@ namespace
 
     /// The height of the chassis's centre of mass (ISO Z): since task 8.1 the
     /// chassis frame's origin is at the front axle on the ground.
-    mbd::Real chassis_height(const mbd::kernel::Simulator& sim, const mbd::VehicleHandle& vh)
+    mbd::Real chassis_height(const mbd::kernel::Simulator& sim, const mbd::Vehicle& vh)
     {
         const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
-        return (s.p_WB + s.q_WB * vh.tmpl.chassis.com).z();
+        return (s.p_WB + s.q_WB * vh.spec.chassis.com).z();
     }
 
-    mbd::Real total_tire_load(mbd::kernel::Simulator& sim, const mbd::VehicleHandle& vh)
+    mbd::Real total_tire_load(mbd::kernel::Simulator& sim, const mbd::Vehicle& vh)
     {
         sim.acceleration(sim.q, sim.v, sim.time);   // applies the force elements
         mbd::Real total = 0.0;
@@ -62,7 +62,7 @@ TEST_CASE("Dynamic template: all-DWB vehicle has correct topology",
     tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     // Bodies: 1 (ground) + 1 (chassis) + 1 (front rack) + 4*4 (LCA, upright,
     // UCA, wheel) = 19
@@ -92,7 +92,7 @@ TEST_CASE("Dynamic template: all-McPherson vehicle has correct topology",
     tmpl.rear_axle.suspension_type  = SuspensionType::McPherson;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     // Bodies: 1 (ground) + 1 (chassis) + 1 (rack) + 4*3 (LCA, upright, wheel) = 15
     REQUIRE(sys.model.nbodies() == 15);
@@ -115,7 +115,7 @@ TEST_CASE("Dynamic template: mixed suspension (DWB front, simple rear)",
     tmpl.rear_axle.suspension_type  = SuspensionType::Simple;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     // Bodies: 1 + 1 + 1 (rack) + 2*4 (DWB) + 2*2 (simple) = 15
     REQUIRE(sys.model.nbodies() == 15);
@@ -141,7 +141,7 @@ TEST_CASE("Dynamic template: all-DWB reference config satisfies constraints",
     tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
 
     kernel::System sys;
-    build_vehicle(sys, tmpl);
+    build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     Kinematics k(sys);   // the neutral configuration
     REQUIRE_THAT(k.phi().norm(), WithinAbs(0.0, 1e-9));
@@ -157,7 +157,7 @@ TEST_CASE("Dynamic template: all-McPherson reference config satisfies constraint
     tmpl.rear_axle.suspension_type  = SuspensionType::McPherson;
 
     kernel::System sys;
-    build_vehicle(sys, tmpl);
+    build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     Kinematics k(sys);
     REQUIRE_THAT(k.phi().norm(), WithinAbs(0.0, 1e-9));
@@ -177,7 +177,7 @@ TEST_CASE("Dynamic template: DWB tire attaches to the wheel on the upright",
     tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     for (int c = 0; c < 4; ++c) {
         REQUIRE(vh.tire(c) != nullptr);
@@ -202,11 +202,11 @@ TEST_CASE("Dynamic template: all-DWB vehicle settles under gravity",
     tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);   // rough initial condition
+    vh.place(sim);   // rough initial condition
     sim.initialize();
 
     // Let it settle for 3 seconds. Since task 7.4 the tyres hold a side
@@ -252,7 +252,7 @@ TEST_CASE("Dynamic template: simple suspension still works (regression)",
     // Default is all simple
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     // Topology: 10 bodies, 14 DOF (each corner a slider and a wheel, task 7.3)
     REQUIRE(sys.model.nbodies() == 10);
@@ -261,7 +261,7 @@ TEST_CASE("Dynamic template: simple suspension still works (regression)",
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
     sim.run(2.0, 0.001);
 
@@ -285,11 +285,11 @@ TEST_CASE("Dynamic template: all-DWB vehicle drives forward",
     tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
 
     Drivetrain dt(tmpl.drivetrain);
@@ -327,7 +327,7 @@ TEST_CASE("Dynamic template: DWB vehicle corners with steering",
     tmpl.rear_axle.k_spring = tmpl.front_axle.k_spring;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     // Verify calibration produced a nonzero ratio for steered corners
     REQUIRE(std::abs(vh.corners[0].rack_per_rad) > 1e-6);
@@ -335,7 +335,7 @@ TEST_CASE("Dynamic template: DWB vehicle corners with steering",
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     const int v_forward = sys.model.idx_v[vh.chassis_body] + 3;
     sim.v(v_forward) = 10.0;
     sim.initialize();
@@ -373,7 +373,7 @@ TEST_CASE("Template vehicles pass validate() with fourteen degrees of freedom", 
         tmpl.front_axle.suspension_type = type;
         tmpl.rear_axle.suspension_type = type;
         kernel::System sys;
-        build_vehicle(sys, tmpl);
+        build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         const kernel::ValidationReport r = kernel::validate(sys);
         INFO(r.summary());
         CHECK(r.ok());
@@ -398,10 +398,10 @@ TEST_CASE("Dynamic template: the sedan drives the same with the mass matrix fact
         tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
         tmpl.rear_axle.suspension_type = SuspensionType::DoubleWishbone;
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
         sim.solver().mass_factorization = how;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         Drivetrain dt(tmpl.drivetrain);
         dt.initialize(sim, vh);

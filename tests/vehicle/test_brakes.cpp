@@ -16,6 +16,7 @@
 #include "mbd/forces/simple_tyres.hpp"
 #include "mbd/vehicle/brakes.hpp"
 #include "mbd/vehicle/vehicle.hpp"
+#include "support/simple_car.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinRel;
@@ -23,19 +24,19 @@ using namespace mbd;
 
 namespace {
 
-Real forward_speed(const kernel::Simulator& sim, const VehicleModel& vm)
+Real forward_speed(const kernel::Simulator& sim, const Vehicle& vm)
 {
     const RigidBodyState& s = sim.states()[static_cast<std::size_t>(vm.chassis_body)];
     return s.v_WB.dot(s.q_WB * Vec3::UnitX());
 }
 
 /// The simple car at speed v0, its wheels rolling.
-void start_at(kernel::Simulator& sim, const VehicleModel& vm, Real v0)
+void start_at(kernel::Simulator& sim, const Vehicle& vm, Real v0)
 {
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(sim.system.model.idx_v[static_cast<std::size_t>(vm.chassis_body)] + 3) = v0;
     sim.refresh();
-    roll_wheels(sim, vm);
+    vm.roll_wheels(sim);
     sim.initialize();
 }
 
@@ -45,7 +46,7 @@ struct Stop {
 };
 
 /// Brake until the car's speed falls below 0.01 m/s.
-Stop brake_to_rest(kernel::Simulator& sim, const VehicleModel& vm, const BrakeSystem& b, Real h)
+Stop brake_to_rest(kernel::Simulator& sim, const Vehicle& vm, const BrakeSystem& b, Real h)
 {
     Stop s;
     const Real x0 = sim.states()[static_cast<std::size_t>(vm.chassis_body)].p_WB.x();
@@ -84,14 +85,14 @@ TEST_CASE("Brakes: the stopping distance matches the hand calculation", "[vehicl
     // wheels lock, which at the nominal deceleration takes V_low^2 / (2 d) =
     // 0.077 m, 2.5e-3 of the 31 m. Allow 3e-3, sized to that stretch (it is
     // not a bound: a smaller deceleration there would take longer).
-    VehicleParams p;
+    mbd_test::SimpleCar p;
     LinearTyreParams lt;
     lt.rolling_resistance = 0.0;
     lt.vertical_stiffness = 2e7;
     p.tyre_model = std::make_shared<LinearTyre>(lt);
     kernel::System sys;
-    VehicleModel vm = build_simple_vehicle(sys, p);
-    for (FullTireForce* t : vm.tires) t->lag = false;
+    Vehicle vm = p.build(sys);
+    for (mbd::VehicleCorner& k : vm.corners) k.tire->lag = false;
     kernel::Simulator sim(sys);
     const Real v0 = 20.0;
     start_at(sim, vm, v0);
@@ -127,12 +128,12 @@ TEST_CASE("Brakes: on a slippery road the wheels lock and the car slides at mu g
     // the weight). Measured over a second in the middle of the slide: allow
     // 1e-3 relative (the body's pitch oscillation from the brakes' onset,
     // decayed by then).
-    VehicleParams p;
+    mbd_test::SimpleCar p;
     LinearTyreParams lt;
     lt.rolling_resistance = 0.0;
     p.tyre_model = std::make_shared<LinearTyre>(lt);
     kernel::System sys;
-    VehicleModel vm = build_simple_vehicle(sys, p);
+    Vehicle vm = p.build(sys);
     vm.set_road(std::make_shared<FlatRoad>(0.0, 0.3));
     kernel::Simulator sim(sys);
     start_at(sim, vm, 20.0);
@@ -162,9 +163,9 @@ TEST_CASE("Brakes: the anti-lock controller keeps the wheels turning and shorten
     // m/s no wheel stays locked.
     std::array<Stop, 2> stops;
     for (int abs = 0; abs < 2; ++abs) {
-        VehicleParams p;
+        mbd_test::SimpleCar p;
         kernel::System sys;
-        VehicleModel vm = build_simple_vehicle(sys, p);
+        Vehicle vm = p.build(sys);
         vm.set_road(std::make_shared<FlatRoad>(0.0, 0.3));
         kernel::Simulator sim(sys);
         start_at(sim, vm, 20.0);

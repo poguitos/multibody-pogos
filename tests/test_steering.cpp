@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "mbd/vehicle/vehicle.hpp"
+#include "support/simple_car.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -26,9 +27,9 @@ TEST_CASE("Steering: Ackermann at zero returns zero", "[steering][ackermann]")
     using namespace mbd;
 
     kernel::System sys;
-    auto vm = build_simple_vehicle(sys);
+    auto vm = mbd_test::SimpleCar().build(sys);
 
-    auto [fl, fr] = vm.ackermann_steering(0.0);
+    auto [fl, fr] = mbd_test::front_steer_angles(vm, 0.0);
     REQUIRE_THAT(fl, WithinAbs(0.0, 1e-12));
     REQUIRE_THAT(fr, WithinAbs(0.0, 1e-12));
 }
@@ -39,10 +40,10 @@ TEST_CASE("Steering: Ackermann left turn inner angle larger than outer",
     using namespace mbd;
 
     kernel::System sys;
-    auto vm = build_simple_vehicle(sys);
+    auto vm = mbd_test::SimpleCar().build(sys);
 
     const Real delta = 0.1;
-    auto [fl, fr] = vm.ackermann_steering(delta);
+    auto [fl, fr] = mbd_test::front_steer_angles(vm, delta);
 
     // Both positive (left turn)
     REQUIRE(fl > 0.0);
@@ -62,10 +63,10 @@ TEST_CASE("Steering: Ackermann right turn signs flip correctly",
     using namespace mbd;
 
     kernel::System sys;
-    auto vm = build_simple_vehicle(sys);
+    auto vm = mbd_test::SimpleCar().build(sys);
 
     const Real delta = -0.1;
-    auto [fl, fr] = vm.ackermann_steering(delta);
+    auto [fl, fr] = mbd_test::front_steer_angles(vm, delta);
 
     // Both negative
     REQUIRE(fl < 0.0);
@@ -81,10 +82,10 @@ TEST_CASE("Steering: Ackermann is antisymmetric",
     using namespace mbd;
 
     kernel::System sys;
-    auto vm = build_simple_vehicle(sys);
+    auto vm = mbd_test::SimpleCar().build(sys);
 
-    auto [fl_L, fr_L] = vm.ackermann_steering(0.08);
-    auto [fl_R, fr_R] = vm.ackermann_steering(-0.08);
+    auto [fl_L, fr_L] = mbd_test::front_steer_angles(vm, 0.08);
+    auto [fl_R, fr_R] = mbd_test::front_steer_angles(vm, -0.08);
 
     REQUIRE_THAT(fl_L, WithinAbs(-fr_R, 1e-10));
     REQUIRE_THAT(fr_L, WithinAbs(-fl_R, 1e-10));
@@ -100,41 +101,41 @@ TEST_CASE("Steering: steered tire develops lateral force from pure forward veloc
     using namespace mbd;
 
     kernel::System sys;
-    auto vm = build_simple_vehicle(sys);
+    auto vm = mbd_test::SimpleCar().build(sys);
     // The steer's geometry, without the tyres' lag (task 7.4): with it a
     // steer gives its force over the relaxation length, not at once.
-    for (FullTireForce* t : vm.tires) t->lag = false;
+    for (mbd::VehicleCorner& k : vm.corners) k.tire->lag = false;
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
 
     // Give the vehicle forward speed
     sim.v(3) = 15.0;
     sim.initialize();
-    roll_wheels(sim, vm);   // the wheels rolling at the car's speed (task 7.3)
+    vm.roll_wheels(sim);   // the wheels rolling at the car's speed (task 7.3)
 
     // No steering: FL tire has the Magic Formula's side force at zero slip
     // (the Appendix 3 tyre's ply steer and conicity, about 70 N), to rounding.
     sim.acceleration(sim.q, sim.v, sim.time);   // applies the force elements
-    const Real Fy_no_steer = vm.tires[0]->get_Fy();
+    const Real Fy_no_steer = vm.corners[0].tire->get_Fy();
     MagicFormulaInput in;
-    in.Fz = vm.tires[0]->get_vertical_force();
-    in.Vcx = vm.tires[0]->last_Vx;
-    REQUIRE_THAT(vm.tires[0]->get_slip_angle(), WithinAbs(0.0, 1e-12));
-    REQUIRE_THAT(Fy_no_steer, WithinAbs(vm.tires[0]->tyre->evaluate(in).Fy, 1e-6));
+    in.Fz = vm.corners[0].tire->get_vertical_force();
+    in.Vcx = vm.corners[0].tire->last_Vx;
+    REQUIRE_THAT(vm.corners[0].tire->get_slip_angle(), WithinAbs(0.0, 1e-12));
+    REQUIRE_THAT(Fy_no_steer, WithinAbs(vm.corners[0].tire->tyre->evaluate(in).Fy, 1e-6));
 
     // Apply 0.05 rad left steering to FL tire only
-    vm.tires[0]->steer_angle = 0.05;
+    vm.corners[0].tire->steer_angle = 0.05;
 
     sim.acceleration(sim.q, sim.v, sim.time);   // applies the force elements
-    const Real Fy_steered = vm.tires[0]->get_Fy();
+    const Real Fy_steered = vm.corners[0].tire->get_Fy();
 
     // Steered tire should now produce significant lateral force
     REQUIRE(std::abs(Fy_steered) > 500.0);
 
     // Clean up
-    vm.tires[0]->steer_angle = 0.0;
+    vm.corners[0].tire->steer_angle = 0.0;
 }
 
 // ============================================================================
@@ -147,23 +148,23 @@ TEST_CASE("Steering: vehicle turns left with positive steering angle",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
 
     // Start already at speed to avoid violent transient
     sim.v(3) = 10.0;
     sim.initialize();
-    roll_wheels(sim, vm);   // the wheels rolling at the car's speed (task 7.3)
+    vm.roll_wheels(sim);   // the wheels rolling at the car's speed (task 7.3)
 
     const Real delta_steer = 0.03;
     const Real K_speed = 500.0;
     const Real V_target = 10.0;
 
-    vm.set_front_steering(delta_steer);
+    vm.set_steering(delta_steer);
 
     sim.force_callback = [&](kernel::Simulator& s, Real /*t*/, VecX& tau) {
         const Vec3 fwd_W = s.states()[vm.chassis_body].q_WB * Vec3::UnitX();
@@ -175,7 +176,7 @@ TEST_CASE("Steering: vehicle turns left with positive steering angle",
     vm.clear_steering();
     sim.run(0.5, 0.001);
 
-    vm.set_front_steering(delta_steer);
+    vm.set_steering(delta_steer);
     const Real y_before = sim.states()[vm.chassis_body].p_WB.y();
     sim.run(3.0, 0.001);
     const Real y_after = sim.states()[vm.chassis_body].p_WB.y();
@@ -194,16 +195,16 @@ TEST_CASE("Steering: vehicle turns right with negative steering angle",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
 
     sim.v(3) = 10.0;
     sim.initialize();
-    roll_wheels(sim, vm);   // the wheels rolling at the car's speed (task 7.3)
+    vm.roll_wheels(sim);   // the wheels rolling at the car's speed (task 7.3)
 
     const Real delta_steer = -0.03;
     const Real K_speed = 500.0;
@@ -218,7 +219,7 @@ TEST_CASE("Steering: vehicle turns right with negative steering angle",
     // Settle first
     sim.run(0.5, 0.001);
 
-    vm.set_front_steering(delta_steer);
+    vm.set_steering(delta_steer);
     const Real y_before = sim.states()[vm.chassis_body].p_WB.y();
     sim.run(3.0, 0.001);
     const Real y_after = sim.states()[vm.chassis_body].p_WB.y();
@@ -237,16 +238,16 @@ TEST_CASE("Steering: zero steering produces straight-line motion",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     vm.clear_steering();
     sim.v(3) = 10.0;
     sim.initialize();
-    roll_wheels(sim, vm);   // the wheels rolling at the car's speed (task 7.3)
+    vm.roll_wheels(sim);   // the wheels rolling at the car's speed (task 7.3)
 
     const Real K_speed = 500.0;
     const Real V_target = 10.0;
@@ -281,16 +282,16 @@ TEST_CASE("Steering: low-speed turn radius approximately matches kinematic predi
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
 
     sim.v(3) = 8.0;
     sim.initialize();
-    roll_wheels(sim, vm);   // the wheels rolling at the car's speed (task 7.3)
+    vm.roll_wheels(sim);   // the wheels rolling at the car's speed (task 7.3)
 
     const Real V_target = 8.0;
     const Real delta = 0.02;
@@ -306,7 +307,7 @@ TEST_CASE("Steering: low-speed turn radius approximately matches kinematic predi
     sim.run(1.0, 0.001);
 
     // Apply steering and corner for 4 seconds
-    vm.set_front_steering(delta);
+    vm.set_steering(delta);
     sim.run(4.0, 0.001);
 
     // Kinematic turn radius
@@ -336,22 +337,22 @@ TEST_CASE("Steering: set_front_steering applies Ackermann to front tires only",
     using namespace mbd;
 
     kernel::System sys;
-    auto vm = build_simple_vehicle(sys);
+    auto vm = mbd_test::SimpleCar().build(sys);
 
-    vm.set_front_steering(0.1);
+    vm.set_steering(0.1);
 
     // Front tires should have nonzero (and different) angles
-    REQUIRE(vm.tires[0]->steer_angle > 0.0);
-    REQUIRE(vm.tires[1]->steer_angle > 0.0);
-    REQUIRE(vm.tires[0]->steer_angle > vm.tires[1]->steer_angle);
+    REQUIRE(vm.corners[0].tire->steer_angle > 0.0);
+    REQUIRE(vm.corners[1].tire->steer_angle > 0.0);
+    REQUIRE(vm.corners[0].tire->steer_angle > vm.corners[1].tire->steer_angle);
 
     // Rear tires unchanged
-    REQUIRE_THAT(vm.tires[2]->steer_angle, WithinAbs(0.0, 1e-12));
-    REQUIRE_THAT(vm.tires[3]->steer_angle, WithinAbs(0.0, 1e-12));
+    REQUIRE_THAT(vm.corners[2].tire->steer_angle, WithinAbs(0.0, 1e-12));
+    REQUIRE_THAT(vm.corners[3].tire->steer_angle, WithinAbs(0.0, 1e-12));
 
     // clear_steering resets everything
     vm.clear_steering();
     for (int c = 0; c < 4; ++c) {
-        REQUIRE_THAT(vm.tires[c]->steer_angle, WithinAbs(0.0, 1e-12));
+        REQUIRE_THAT(vm.corners[c].tire->steer_angle, WithinAbs(0.0, 1e-12));
     }
 }

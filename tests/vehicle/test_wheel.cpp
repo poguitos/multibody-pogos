@@ -17,8 +17,8 @@
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 #include "mbd/vehicle/vehicle.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
 #include "mbd/vehicle/wheel.hpp"
+#include "support/simple_car.hpp"
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
@@ -142,22 +142,22 @@ TEST_CASE("Wheel: roll_wheels starts every tyre without longitudinal slip", "[ve
     // / 0.304) - 0.3 = 32.6 rad/s (the Appendix 3 tyre's R_eff, 0.3135 m less
     // half its static deflection).
     kernel::System sys;
-    VehicleParams vp;
-    VehicleModel vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    Vehicle vm = vp.build(sys);
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     const int cv = sys.model.idx_v[static_cast<std::size_t>(vm.chassis_body)];
     sim.v(cv + 1) = 0.3;    // pitch rate, chassis axes
     sim.v(cv + 3) = 10.0;   // forward, chassis axes
     sim.initialize();
-    roll_wheels(sim, vm);
+    vm.roll_wheels(sim);
     sim.acceleration(sim.q, sim.v, sim.time);   // the tyres' forces at this state
     for (std::size_t c = 0; c < 4; ++c) {
-        INFO("corner " << c << ": slip speed " << vm.tires[c]->last_Vsx << " m/s, joint rate "
-                       << sim.v(vm.spin_v[c]));
-        CHECK_THAT(vm.tires[c]->last_Vsx, WithinAbs(0.0, 1e-11));
-        CHECK(sim.v(vm.spin_v[c]) > 30.0);
-        CHECK(sim.v(vm.spin_v[c]) < 35.0);
+        INFO("corner " << c << ": slip speed " << vm.corners[c].tire->last_Vsx << " m/s, joint rate "
+                       << sim.v(mbd_test::spin_v(sim.system.model, vm, c)));
+        CHECK_THAT(vm.corners[c].tire->last_Vsx, WithinAbs(0.0, 1e-11));
+        CHECK(sim.v(mbd_test::spin_v(sim.system.model, vm, c)) > 30.0);
+        CHECK(sim.v(mbd_test::spin_v(sim.system.model, vm, c)) < 35.0);
     }
 }
 
@@ -174,10 +174,10 @@ TEST_CASE("Wheel: the drivetrain's torques act in pairs, drive against the chass
     // not locked, is braked by its whole brake torque against the roll.
     VehicleTemplate tmpl = VehicleTemplate::SportsCar();
     kernel::System sys;
-    VehicleHandle vh = build_vehicle(sys, tmpl);
+    Vehicle vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.v(sys.model.idx_v[static_cast<std::size_t>(vh.chassis_body)] + 3) = 15.0;
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);

@@ -26,7 +26,7 @@
 #include "mbd/kernel/validate.hpp"
 #include "mbd/vehicle/axes.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
@@ -121,12 +121,12 @@ TEST_CASE("Suspensions: the motion ratio from the geometry equals the one from v
         kernel::Data data(sys.model);
         kernel::forward_kinematics(sys.model, data, k.q, v);
         Real geometry = 0.0;
-        for (const CornerHandle& c : rig.corners) geometry += extension_rate(data, c.spring_end1, c.spring_end2);
+        for (const VehicleCorner& c : rig.corners) geometry += extension_rate(data, c.spring_end1, c.spring_end2);
 
         sys.model.gravity = Vec3::Zero();
         SpringDamperParams push;
         push.preload = 1000.0;
-        for (const CornerHandle& c : rig.corners) {
+        for (const VehicleCorner& c : rig.corners) {
             sys.force_elements.push_back(std::make_shared<SpringDamper>(
                 c.spring_end1.body, c.spring_end2.body, c.spring_end1.X_BM.p, c.spring_end2.X_BM.p, push));
         }
@@ -170,7 +170,7 @@ TEST_CASE("Suspensions: a trailing arm's motion ratio is its lever arms' ratio",
     const VecX v = k.velocities();
     kernel::Data data(sys.model);
     kernel::forward_kinematics(sys.model, data, k.q, v);
-    const CornerHandle& c = rig.corners[0];
+    const VehicleCorner& c = rig.corners[0];
     CHECK_THAT(extension_rate(data, c.spring_end1, c.spring_end2), WithinRel(-10.0 / 9.0, 1e-13));
     const RigidBodyState arm = kernel::body_state(data, c.upright_body);
     CHECK_THAT(arm.v_WB.z(), WithinRel(1.0, 1e-13));
@@ -200,7 +200,7 @@ TEST_CASE("Suspensions: a pushrod's rocker multiplies the lower arm's turn by it
     const VecX v = k.velocities();
     kernel::Data data(sys.model);
     kernel::forward_kinematics(sys.model, data, k.q, v);
-    const CornerHandle& c = rig.corners[0];
+    const VehicleCorner& c = rig.corners[0];
     REQUIRE(c.rocker_body > 0);
 
     const DwbHardpoints& h = t.front_axle.dwb;
@@ -278,8 +278,8 @@ TEST_CASE("Suspensions: arms and uprights carry their masses where their joints 
     // wheel centre. To rounding.
     const VehicleTemplate t = VehicleTemplate::SportsCar();
     kernel::System sys;
-    const VehicleHandle vh = build_vehicle(sys, t);
-    const CornerHandle& fl = vh.corners[0];
+    const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
+    const VehicleCorner& fl = vh.corners[0];
     const RigidBodyInertia& lca = sys.model.inertia[static_cast<std::size_t>(fl.lca_body)];
     CHECK(lca.mass == 5.0);
     CHECK((lca.com_B - Vec3(0.0, 0.16, -0.025)).norm() < 1e-15);
@@ -306,7 +306,7 @@ TEST_CASE("Suspensions: arms and uprights carry their masses where their joints 
     cars.push_back(bars);
     for (const VehicleTemplate& c : cars) {
         kernel::System s;
-        (void)build_vehicle(s, c);
+        (void)build_vehicle(s, c, ModelOptions::rolling_chassis());
         Real model_mass = 0.0;
         for (int b = 1; b < s.model.nbodies(); ++b) model_mass += s.model.inertia[static_cast<std::size_t>(b)].mass;
         CHECK_THAT(c.total_mass(), WithinRel(model_mass, 1e-15));
@@ -320,7 +320,7 @@ TEST_CASE("Suspensions: arms and uprights carry their masses where their joints 
 TEST_CASE("Suspensions: each linkage car is placed at rest, its springs holding the design position",
           "[vehicle][suspensions]")
 {
-    // set_vehicle_equilibrium puts each linkage corner at its design
+    // Vehicle::place puts each linkage corner at its design
     // position, its spring set by virtual work to hold it there under the
     // tyre load the masses give and the tyre's overturning moment at rest;
     // a mixed car's simple corners at their springs' lengths under their
@@ -340,9 +340,9 @@ TEST_CASE("Suspensions: each linkage car is placed at rest, its springs holding 
     cars.push_back({"hatchback", VehicleTemplate::FWDHatchback(), 0});
     for (const Layout& l : cars) {
         kernel::System sys;
-        const VehicleHandle vh = build_vehicle(sys, l.tmpl);
+        const Vehicle vh = build_vehicle(sys, l.tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         const Real placed = largest_acceleration(sim);
         const VecX q_placed = sim.q;
@@ -390,7 +390,7 @@ TEST_CASE("Suspensions: an anti-roll bar on drop links gives k_arb at the wheels
     const BodyIndex chassis = sys.model.add_body(0, std::make_shared<kernel::FixedJointModel>(), Transform3::Identity(),
                                                  Transform3::Identity(),
                                                  RigidBodyInertia::from_solid_box(1000.0, Vec3(1.0, 0.5, 0.2)), "chassis");
-    std::array<CornerHandle, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, chassis, "L"),
+    std::array<VehicleCorner, 2> c{detail::build_linkage_corner(sys, chassis, ax, false, chassis, "L"),
                                   detail::build_linkage_corner(sys, chassis, ax, true, chassis, "R")};
     detail::build_anti_roll_bar_half(sys, chassis, ax, c[0], false);
     detail::build_anti_roll_bar_half(sys, chassis, ax, c[1], true);
@@ -454,8 +454,8 @@ TEST_CASE("Suspensions: a spring unit's damper curve and stops, measured from it
     ax.rebound_travel = 0.05;
     ax.rebound_stop = Curve::linear(2e5);
     kernel::System sys;
-    const VehicleHandle vh = build_vehicle(sys, t);
-    const CornerHandle& fl = vh.corners[0];
+    const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
+    const VehicleCorner& fl = vh.corners[0];
     REQUIRE(fl.spring != nullptr);
     REQUIRE(fl.stops != nullptr);
     CHECK(fl.top_mount == nullptr);
@@ -488,13 +488,13 @@ TEST_CASE("Suspensions: a damper on a top mount leaves the car resting where it 
             t.rear_axle.top_mount_stiffness = 2e6;
         }
         kernel::System sys;
-        const VehicleHandle vh = build_vehicle(sys, t);
+        const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
         if (with == 1) {
             REQUIRE(vh.corners[0].top_mount != nullptr);
             CHECK(vh.corners[0].spring->params().damper.is_zero());
         }
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         REQUIRE(kernel::static_equilibrium(sim).converged);
         q[static_cast<std::size_t>(with)] = sim.q;
@@ -536,7 +536,7 @@ TEST_CASE("Suspensions: cars on every architecture have fourteen freedoms and st
     cars.push_back(c);
     for (const VehicleTemplate& tmpl : cars) {
         kernel::System sys;
-        const VehicleHandle vh = build_vehicle(sys, tmpl);
+        const Vehicle vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         const kernel::ValidationReport r = kernel::validate(sys);
         INFO(r.summary());
         CHECK(r.ok());
@@ -544,7 +544,7 @@ TEST_CASE("Suspensions: cars on every architecture have fourteen freedoms and st
         CHECK(r.redundant_equations == 0);
         CHECK(r.degrees_of_freedom == 14);
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         REQUIRE(kernel::static_equilibrium(sim).converged);
         const int cq = sys.model.idx_q[static_cast<std::size_t>(vh.chassis_body)];
@@ -561,7 +561,7 @@ TEST_CASE("Suspensions: what the builder cannot make is refused", "[vehicle][sus
     auto error_of = [](const VehicleTemplate& t) {
         try {
             kernel::System sys;
-            (void)build_vehicle(sys, t);
+            (void)build_vehicle(sys, t, ModelOptions::rolling_chassis());
         } catch (const MbdError& e) {
             return std::string(e.what());
         }

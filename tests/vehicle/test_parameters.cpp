@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "mbd/vehicle/parameters.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace mbd;
@@ -150,7 +150,7 @@ TEST_CASE("Parameters: sets apply in order, a later value replacing an earlier o
     CHECK(with_parameter_sets(base, {wet, circuit}).front_axle.k_spring == 40000.0);
     // The built car carries the set: its chassis body's mass.
     kernel::System sys;
-    const VehicleHandle vh = build_vehicle(sys, t);
+    const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     CHECK(sys.model.inertia[static_cast<std::size_t>(vh.chassis_body)].mass == 1250.0);
 }
 
@@ -182,10 +182,10 @@ TEST_CASE("Parameters: shims are given as the hardware sets them, and refused by
     CHECK(t.front_axle.shims.camber[0].change() == 0.0);
     {
         kernel::System sys;
-        CHECK_NOTHROW(build_vehicle(sys, t));
+        CHECK_NOTHROW(build_vehicle(sys, t, ModelOptions::rolling_chassis()));
     }
     set_parameter(t, "front_axle.shims.toe.right.setup", 0.001);
     CHECK(t.front_axle.shims.toe[1].change() == 0.001);
     kernel::System sys;
-    CHECK_THROWS_WITH(build_vehicle(sys, t), ContainsSubstring("MBD-V010"));
+    CHECK_THROWS_WITH(build_vehicle(sys, t, ModelOptions::rolling_chassis()), ContainsSubstring("MBD-V010"));
 }

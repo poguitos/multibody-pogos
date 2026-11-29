@@ -6,6 +6,7 @@
 #include "mbd/kernel/algorithms.hpp"
 #include "mbd/spatial/spatial.hpp"
 #include "mbd/vehicle/vehicle.hpp"
+#include "support/simple_car.hpp"
 
 // The simple 5-body vehicle, on the kernel (plan task 2.7). The chassis pose
 // is read from its world state: position, and rotation as a rotation vector.
@@ -28,7 +29,7 @@ namespace
 
     /// Chassis rotation as a rotation vector (roll about X, yaw about Y in
     /// this Y-up layer, pitch about Z for small angles).
-    mbd::Vec3 chassis_rotation(const mbd::kernel::Simulator& sim, const mbd::VehicleModel& vm)
+    mbd::Vec3 chassis_rotation(const mbd::kernel::Simulator& sim, const mbd::Vehicle& vm)
     {
         return mbd::log3(body(sim, vm.chassis_body).q_WB);
     }
@@ -44,15 +45,15 @@ TEST_CASE("Vehicle: settles to static equilibrium from perturbed state",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
 
     // Start near equilibrium with a 3cm perturbation on chassis height
-    set_vehicle_equilibrium(sim, vm);
-    sim.q(vm.chassis_tz_idx()) += 0.03;
+    vm.place(sim);
+    sim.q(2) += 0.03;
     sim.initialize();
 
     // RK4 at 0.5 ms: at rest each wheel's spin, on its joint since task 7.3,
@@ -74,7 +75,7 @@ TEST_CASE("Vehicle: settles to static equilibrium from perturbed state",
 
     // All four suspension travels should be equal and at equilibrium
     for (int c = 0; c < 4; ++c) {
-        REQUIRE_THAT(sim.q(vm.susp_q_idx(static_cast<Corner>(c))), WithinAbs(params.q_susp_eq(), 0.003));
+        REQUIRE_THAT(sim.q(mbd_test::travel_q(sys.model, vm, static_cast<std::size_t>(c))), WithinAbs(params.q_susp_eq(), 0.003));
     }
 
     // All velocities near zero
@@ -93,11 +94,11 @@ TEST_CASE("Vehicle: equilibrium initial conditions produce near-zero acceleratio
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
 
     // Forward dynamics with every force applied: accelerations near zero
     const VecX a = sim.acceleration(sim.q, sim.v, sim.time);
@@ -117,11 +118,11 @@ TEST_CASE("Vehicle: wheel world positions are correct at equilibrium",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
 
     const Real z_wheel = params.wheel_center_height_eq();
     const Real a  = params.front_axle_x;
@@ -129,10 +130,10 @@ TEST_CASE("Vehicle: wheel world positions are correct at equilibrium",
     const Real ht = params.half_track;
 
     // FL, FR, RL, RR
-    require_vec3_near(body(sim, vm.wheel_bodies[0]).p_WB, Vec3(a, ht, z_wheel), 0.001);
-    require_vec3_near(body(sim, vm.wheel_bodies[1]).p_WB, Vec3(a, -ht, z_wheel), 0.001);
-    require_vec3_near(body(sim, vm.wheel_bodies[2]).p_WB, Vec3(-b, ht, z_wheel), 0.001);
-    require_vec3_near(body(sim, vm.wheel_bodies[3]).p_WB, Vec3(-b, -ht, z_wheel), 0.001);
+    require_vec3_near(body(sim, vm.corners[0].wheel_body).p_WB, Vec3(a, ht, z_wheel), 0.001);
+    require_vec3_near(body(sim, vm.corners[1].wheel_body).p_WB, Vec3(a, -ht, z_wheel), 0.001);
+    require_vec3_near(body(sim, vm.corners[2].wheel_body).p_WB, Vec3(-b, ht, z_wheel), 0.001);
+    require_vec3_near(body(sim, vm.corners[3].wheel_body).p_WB, Vec3(-b, -ht, z_wheel), 0.001);
 
     // Chassis CG
     REQUIRE_THAT(body(sim, vm.chassis_body).p_WB.z(), WithinAbs(params.chassis_height_eq(), 0.001));
@@ -148,17 +149,17 @@ TEST_CASE("Vehicle: tire vertical loads are correct at equilibrium",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.acceleration(sim.q, sim.v, sim.time);   // applies the force elements
 
     const Real Fz_expected = params.weight_per_wheel();
 
     for (int c = 0; c < 4; ++c) {
-        REQUIRE_THAT(vm.tires[c]->get_vertical_force(), WithinAbs(Fz_expected, 5.0));
+        REQUIRE_THAT(vm.corners[c].tire->get_vertical_force(), WithinAbs(Fz_expected, 5.0));
     }
 }
 
@@ -172,15 +173,15 @@ TEST_CASE("Vehicle: undamped bounce conserves energy",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
+    mbd_test::SimpleCar params;
     params.c_susp = 0.0;  // No suspension damping
     params.tyre.VERTICAL_DAMPING = 0.0; // No tire damping
-    auto vm = build_simple_vehicle(sys, params);
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
-    sim.q(vm.chassis_tz_idx()) += 0.01; // 10mm chassis bounce
+    vm.place(sim);
+    sim.q(2) += 0.01; // 10mm chassis bounce
     sim.initialize();
 
     auto compute_energy = [&]() -> Real {
@@ -195,7 +196,7 @@ TEST_CASE("Vehicle: undamped bounce conserves energy",
                 Vec3(c < 2 ? params.front_axle_x : -params.rear_axle_x,
                      (c % 2 == 0) ? params.half_track : -params.half_track,
                      0.0));
-            const Vec3 p_wheel = body(sim, vm.wheel_bodies[static_cast<std::size_t>(c)]).p_WB;
+            const Vec3 p_wheel = body(sim, vm.corners[static_cast<std::size_t>(c)].wheel_body).p_WB;
             const Real dist = (p_wheel - p_mount).norm();
             PE_spring += 0.5 * params.k_susp *
                 (dist - params.susp_rest_length) * (dist - params.susp_rest_length);
@@ -205,7 +206,7 @@ TEST_CASE("Vehicle: undamped bounce conserves energy",
         sim.acceleration(sim.q, sim.v, sim.time);
         Real PE_tire = 0.0;
         for (int c = 0; c < 4; ++c) {
-            const Real defl = vm.tires[c]->get_deflection();
+            const Real defl = vm.corners[c].tire->get_deflection();
             PE_tire += 0.5 * params.tyre.VERTICAL_STIFFNESS * defl * defl;
         }
 
@@ -232,22 +233,22 @@ TEST_CASE("Vehicle: symmetric bounce keeps all corners equal",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
-    sim.q(vm.chassis_tz_idx()) += 0.02; // Pure heave perturbation
+    vm.place(sim);
+    sim.q(2) += 0.02; // Pure heave perturbation
     sim.initialize();
 
     sim.run(0.5, 0.001);
 
     // All four suspension travels should be identical (symmetric excitation)
-    const Real q_FL = sim.q(vm.susp_q_idx(Corner::FL));
-    REQUIRE_THAT(sim.q(vm.susp_q_idx(Corner::FR)), WithinAbs(q_FL, 1e-6));
-    REQUIRE_THAT(sim.q(vm.susp_q_idx(Corner::RL)), WithinAbs(q_FL, 1e-6));
-    REQUIRE_THAT(sim.q(vm.susp_q_idx(Corner::RR)), WithinAbs(q_FL, 1e-6));
+    const Real q_FL = sim.q(mbd_test::travel_q(sys.model, vm, 0));
+    REQUIRE_THAT(sim.q(mbd_test::travel_q(sys.model, vm, 1)), WithinAbs(q_FL, 1e-6));
+    REQUIRE_THAT(sim.q(mbd_test::travel_q(sys.model, vm, 2)), WithinAbs(q_FL, 1e-6));
+    REQUIRE_THAT(sim.q(mbd_test::travel_q(sys.model, vm, 3)), WithinAbs(q_FL, 1e-6));
 
     // No chassis yaw, roll, or lateral motion
     const Vec3 rotation = chassis_rotation(sim, vm);
@@ -266,16 +267,16 @@ TEST_CASE("Vehicle: forward force accelerates vehicle in X",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
+    mbd_test::SimpleCar params;
     // The tyres' rolling resistance set aside (task 7.4: test_full_tire has
     // its own tests), to keep the hand calculation below to the drive force
     // and the wheels' inertia.
     params.tyre.QSY1 = params.tyre.QSY3 = params.tyre.QSY4 = 0.0;
-    auto vm = build_simple_vehicle(sys, params);
+    auto vm = params.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.initialize();
 
     // A constant forward force on the chassis, along its own X axis: the
@@ -331,8 +332,8 @@ TEST_CASE("Vehicle: correct DOF count and body count",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams params;
-    auto vm = build_simple_vehicle(sys, params);
+    mbd_test::SimpleCar params;
+    auto vm = params.build(sys);
 
     // 10 bodies: ground + chassis + 4 carriers + 4 wheels (task 7.3)
     REQUIRE(sys.model.nbodies() == 10);
@@ -350,25 +351,25 @@ TEST_CASE("Vehicle: correct DOF count and body count",
 
     // Body indices: each corner's carrier, then its wheel
     REQUIRE(vm.chassis_body == 1);
-    REQUIRE(vm.carrier_bodies[0] == 2); // FL
-    REQUIRE(vm.wheel_bodies[0] == 3);
-    REQUIRE(vm.carrier_bodies[1] == 4); // FR
-    REQUIRE(vm.wheel_bodies[1] == 5);
-    REQUIRE(vm.carrier_bodies[2] == 6); // RL
-    REQUIRE(vm.wheel_bodies[2] == 7);
-    REQUIRE(vm.carrier_bodies[3] == 8); // RR
-    REQUIRE(vm.wheel_bodies[3] == 9);
+    REQUIRE(vm.corners[0].upright_body == 2); // FL
+    REQUIRE(vm.corners[0].wheel_body == 3);
+    REQUIRE(vm.corners[1].upright_body == 4); // FR
+    REQUIRE(vm.corners[1].wheel_body == 5);
+    REQUIRE(vm.corners[2].upright_body == 6); // RL
+    REQUIRE(vm.corners[2].wheel_body == 7);
+    REQUIRE(vm.corners[3].upright_body == 8); // RR
+    REQUIRE(vm.corners[3].wheel_body == 9);
     for (std::size_t c = 0; c < 4; ++c) {
-        REQUIRE(sys.model.parent[static_cast<std::size_t>(vm.wheel_bodies[c])] == vm.carrier_bodies[c]);
-        REQUIRE(vm.tires[c]->wheel_body_idx == vm.wheel_bodies[c]);
+        REQUIRE(sys.model.parent[static_cast<std::size_t>(vm.corners[c].wheel_body)] == vm.corners[c].upright_body);
+        REQUIRE(vm.corners[c].tire->wheel_body_idx == vm.corners[c].wheel_body);
     }
 
     // Suspension coordinates follow the chassis's seven, each corner's spin
     // after its travel
-    REQUIRE(vm.susp_q_idx(Corner::FL) == 7);
-    REQUIRE(vm.susp_v_idx(Corner::FL) == 6);
-    REQUIRE(vm.spin_v[0] == 7);
-    REQUIRE(vm.susp_v_idx(Corner::FR) == 8);
+    REQUIRE(mbd_test::travel_q(sys.model, vm, 0) == 7);
+    REQUIRE(mbd_test::travel_v(sys.model, vm, 0) == 6);
+    REQUIRE(mbd_test::spin_v(sys.model, vm, 0) == 7);
+    REQUIRE(mbd_test::travel_v(sys.model, vm, 1) == 8);
 
     // The unsprung mass is the wheels': the carriers have none, and the
     // model's mass is the parameters' total

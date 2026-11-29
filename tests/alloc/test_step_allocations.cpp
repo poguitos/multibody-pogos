@@ -16,7 +16,7 @@
 #include "mbd/kernel/constraints.hpp"
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using namespace mbd;
 
@@ -61,12 +61,12 @@ TEST_CASE("Stepping the double-wishbone sedan allocates no memory", "[alloc][veh
         tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
         tmpl.rear_axle.suspension_type = SuspensionType::DoubleWishbone;
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
         sim.method = run.method;
         sim.multirate = run.multirate;
         sim.implicit_control.stabilized_index2 = run.stabilized;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         Drivetrain dt(tmpl.drivetrain);
         dt.initialize(sim, vh);

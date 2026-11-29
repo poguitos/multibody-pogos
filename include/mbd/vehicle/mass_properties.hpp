@@ -12,7 +12,7 @@
 // Sprung and unsprung, as SAE J670 defines them: the unsprung mass is what the
 // tyres carry directly, the sprung mass what the suspension carries. A part
 // joined to both, such as an arm, is shared between them. Each corner's
-// unsprung mass is found by virtual work (CornerHandle::unsprung_mass): the
+// unsprung mass is found by virtual work (VehicleCorner::unsprung_mass): the
 // weight the corner's own parts put on its tyre, the chassis held and the
 // spring taken away. The sprung mass is the rest, its weight acting where the
 // whole car's acts once each corner's unsprung weight is taken off at its
@@ -25,7 +25,7 @@
 #include <iosfwd>
 #include <string>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 namespace mbd {
 
@@ -57,7 +57,7 @@ struct MassReport {
     /// Each tyre's contact with the road (wheel_contact), in the chassis
     /// frame [m]: FL, FR, RL, RR.
     std::array<Vec3, 4> contact{};
-    std::array<Real, 4> unsprung{};        ///< Each corner's unsprung mass (CornerHandle::unsprung_mass) [kg]
+    std::array<Real, 4> unsprung{};        ///< Each corner's unsprung mass (VehicleCorner::unsprung_mass) [kg]
     Real sprung_mass{0.0};                 ///< total_mass less the four unsprung masses [kg]
     /// The sprung mass each corner carries [kg]. Positions are measured along
     /// the road beneath the centre of mass: forward (the chassis's X laid on
@@ -77,9 +77,9 @@ struct MassReport {
 };
 
 /// The mass properties of the vehicle `vh` built in `sim`'s system, in the
-/// simulator's present state: after set_vehicle_equilibrium, at its design
+/// simulator's present state: after Vehicle::place, at its design
 /// position at rest on its road. Throws MBD-V008 if a corner has no tyre.
-MassReport mass_report(const kernel::Simulator& sim, const VehicleHandle& vh);
+MassReport mass_report(const kernel::Simulator& sim, const Vehicle& vh);
 
 /// The report as a table.
 std::ostream& operator<<(std::ostream& os, const MassReport& report);

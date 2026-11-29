@@ -830,7 +830,7 @@ Note: `<n> of the <m> constraint equations are redundant at this configuration (
 
 ### MBD-F051
 
-`tyre: its road is null; ...`, `VehicleHandle::set_road: the road is null` or `VehicleModel::set_road: the road is null`
+`tyre: its road is null; ...` or `Vehicle::set_road: the road is null`
 
 - **Means:** a tyre was left without a road. Every tyre starts on a level road
   at height 0, and takes the ground only from its road (task 7.2); its `road`
@@ -845,8 +845,8 @@ Note: `<n> of the <m> constraint equations are redundant at this configuration (
   without its tyre, or whose wheel is not a body on a joint of one
   coordinate (its spin joint) on the corner's upright. Since task 7.3 the
   drivetrain drives and brakes the wheels' spin joints.
-- **What to do:** connect it to a vehicle from `build_vehicle` or
-  `build_simple_vehicle`; for a vehicle of your own, give each
+- **What to do:** connect it to a vehicle from `build_vehicle`; for a vehicle
+  of your own, give each
   `Drivetrain::Corner` its tyre, the wheel made with `add_wheel`
   (`mbd/vehicle/wheel.hpp`) and the body that wheel turns on.
 
@@ -1075,9 +1075,9 @@ the wheel`
 
 ### MBD-V005
 
-`VehicleHandle::set_steering: this car is steered by a torque on its steering
-wheel; use set_steering_torque or steer`, `VehicleHandle::steer: the front
-axle is not steered by a rack`, `VehicleHandle::set_steering_torque: this car
+`Vehicle::set_steering: this car is steered by a torque on its steering
+wheel; use set_steering_torque or steer`, `Vehicle::steer: the front
+axle is not steered by a rack`, `Vehicle::set_steering_torque: this car
 is not steered by a torque on its steering wheel`, or `add_steering_column:
 ...`
 
@@ -1118,7 +1118,7 @@ not connected to`
   than the one they were connected to.
 - **What to do:** correct `BrakeSystemParams` (the anti-lock controller
   needs `abs_release_slip > abs_apply_slip >= 0`); connect the brakes to a
-  vehicle built by the template or by `build_simple_vehicle`, or give
+  vehicle from `build_vehicle`, or give
   corners whose wheel's parent is the upright named; one `BrakeSystem` per
   simulator.
 
@@ -1185,6 +1185,26 @@ c_damper) only; a spring or damper curve, stops or a top mount need a linkage`
   refused rather than ignored.
 - **What to do:** leave them at their defaults, or choose a linkage
   suspension.
+
+### MBD-V012
+
+`build_vehicle: the options ask for a powertrain, which the specification does
+not have` (or a brake system) / `build_vehicle: the <front, rear> axle's
+anti-roll bar (k_arb) would act between a solid axle and itself; give it drop
+links (arb_links)` / `Vehicle::connect: the vehicle is connected to this
+simulator already` / `Vehicle::connect: the vehicle is connected to another
+simulator; build the car again for this one` / `Vehicle::set_throttle: the car
+was built without a drive` / `Vehicle::set_brake: the car was built without
+brakes`
+
+- **Means:** a car was asked for a part it does not have (`ModelOptions`, task
+  8.3), or connected twice: its drive and brakes belong to one simulator. An
+  anti-roll bar without drop links acts between the two uprights, and a
+  solid axle has one, so the bar would do nothing.
+- **What to do:** give the specification what the options ask for
+  (`VehicleTemplate::powertrain`, `brake_system`), or choose other options;
+  connect once, after making the simulator; give a solid axle's bar drop
+  links.
 
 ## I: files
 

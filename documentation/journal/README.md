@@ -119,3 +119,4 @@ work began, `YYYY-MM-DD_short-title.md`.
 | 28 Nov 2026 | [Phase 8: the vehicle data model, part 2](2026-11-28_phase-8-parameters.md) | 8.1, D75 | see git log | At the time |
 | 29 Nov 2026 | [Phase 8: vehicle files](2026-11-29_phase-8-vehicle-files.md) | 8.2, D76 | see git log | At the time |
 | 29 Nov 2026 | [Phase 8: the builder, part 1](2026-11-29_phase-8-builder-placement.md) | 8.3 (part 1), D77 | see git log | At the time |
+| 29 Nov 2026 | [Phase 8: the builder, part 2](2026-11-29_phase-8-builder-vehicle.md) | 8.3 (part 2), D78, F16 | see git log | At the time |

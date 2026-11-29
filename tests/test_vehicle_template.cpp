@@ -3,7 +3,7 @@
 #include <Eigen/Geometry>
 #include <cmath>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 
 // The template-built vehicle on the kernel (plan task 2.7).
@@ -13,7 +13,7 @@ using Catch::Matchers::WithinAbs;
 namespace
 {
     /// Forward speed of the chassis in the world.
-    mbd::Real forward_speed(const mbd::kernel::Simulator& sim, const mbd::VehicleHandle& vh)
+    mbd::Real forward_speed(const mbd::kernel::Simulator& sim, const mbd::Vehicle& vh)
     {
         const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
         return s.v_WB.dot(s.q_WB * mbd::Vec3::UnitX());
@@ -29,7 +29,7 @@ TEST_CASE("Template: DefaultSedan has correct topology", "[template][topology]")
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan());
+    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan(), ModelOptions::rolling_chassis());
 
     // ground + chassis + 4 sliders + 4 wheels = 10 bodies
     REQUIRE(sys.model.nbodies() == 10);
@@ -53,7 +53,7 @@ TEST_CASE("Template: SportsCar preset builds successfully", "[template][topology
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::SportsCar());
+    auto vh = build_vehicle(sys, VehicleTemplate::SportsCar(), ModelOptions::rolling_chassis());
 
     // DWB front + DWB rear: ground + chassis + front steering rack + 4*4
     // (LCA, upright, UCA, wheel) = 19 bodies
@@ -70,7 +70,7 @@ TEST_CASE("Template: FWDHatchback preset builds successfully", "[template][topol
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::FWDHatchback());
+    auto vh = build_vehicle(sys, VehicleTemplate::FWDHatchback(), ModelOptions::rolling_chassis());
 
     // McPherson front (3 bodies each with the wheel, steered: plus a rack) +
     // Simple rear (slider and wheel)
@@ -91,11 +91,11 @@ TEST_CASE("Template: DefaultSedan reaches static equilibrium", "[template][equil
 
     auto tmpl = VehicleTemplate::DefaultSedan();
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.q(2) += 0.02; // Small perturbation of the chassis height (ISO Z)
     sim.initialize();
 
@@ -117,10 +117,10 @@ TEST_CASE("Template: equilibrium tire loads are correct", "[template][equilibriu
 
     auto tmpl = VehicleTemplate::DefaultSedan();
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
 
     // One evaluation applies every force element at this state.
     sim.acceleration(sim.q, sim.v, sim.time);
@@ -162,9 +162,9 @@ TEST_CASE("Template: a car of simple corners is placed as every other, its wheel
         VehicleTemplate t = VehicleTemplate::DefaultSedan();
         if (forward) t.chassis.com.x() += 0.3;
         kernel::System sys;
-        const VehicleHandle vh = build_vehicle(sys, t);
+        const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         const Transform3 to_chassis = sim.states()[static_cast<std::size_t>(vh.chassis_body)].pose_WB().inverse();
         for (int c = 0; c < 4; ++c) {
             const AxleConfig& ax = c < 2 ? t.front_axle : t.rear_axle;
@@ -194,7 +194,7 @@ TEST_CASE("Template: tire accessors work for all corners", "[template][tires]")
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan());
+    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan(), ModelOptions::rolling_chassis());
 
     for (int c = 0; c < 4; ++c) {
         REQUIRE(vh.tire(c) != nullptr);
@@ -218,7 +218,7 @@ TEST_CASE("Template: steering applies to front axle only (sedan)", "[template][s
     using namespace mbd;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan());
+    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan(), ModelOptions::rolling_chassis());
 
     vh.set_steering(0.1);
 
@@ -255,8 +255,8 @@ TEST_CASE("Template: heavier car has lower tire load frequency", "[template][par
 
     // Both build.
     kernel::System sys_light, sys_heavy;
-    build_vehicle(sys_light, tmpl_light);
-    build_vehicle(sys_heavy, tmpl_heavy);
+    build_vehicle(sys_light, tmpl_light, ModelOptions::rolling_chassis());
+    build_vehicle(sys_heavy, tmpl_heavy, ModelOptions::rolling_chassis());
 
     // Natural frequency: omega = sqrt(k/m)
     // Heavier car should have lower frequency
@@ -299,11 +299,11 @@ TEST_CASE("Template: vehicle with drivetrain accelerates",
 
     auto tmpl = VehicleTemplate::DefaultSedan();
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
 
     Drivetrain dt(tmpl.drivetrain);
@@ -335,11 +335,11 @@ TEST_CASE("Template: vehicle corners with steering", "[template][cornering]")
     tmpl.rear_axle.c_damper = tmpl.front_axle.c_damper;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     // 10 m/s forward: the chassis velocity is in its own axes (at rest
     // orientation, the world's).
     const int v_forward = sys.model.idx_v[vh.chassis_body] + 3;
@@ -432,11 +432,11 @@ TEST_CASE("Template: symmetric bounce keeps corners equal",
 
     auto tmpl = VehicleTemplate::DefaultSedan();
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.q(2) += 0.015; // Pure heave (the chassis height, ISO Z)
     sim.initialize();
 

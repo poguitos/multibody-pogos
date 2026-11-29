@@ -1,5 +1,9 @@
 #include "mbd/vehicle/drivetrain.hpp"
 
+#include <utility>
+
+#include "mbd/vehicle/vehicle.hpp"
+
 namespace mbd {
 
 namespace {
@@ -8,8 +12,8 @@ namespace {
 /// adds, so that they act in every evaluation with the other forces.
 class DrivetrainTorques final : public ForceElement {
 public:
-    DrivetrainTorques(Drivetrain& drivetrain, std::vector<BodyIndex> bodies)
-        : drivetrain_(drivetrain), bodies_(std::move(bodies))
+    DrivetrainTorques(Drivetrain& drivetrain, std::vector<BodyIndex> bodies, std::shared_ptr<const void> keep)
+        : drivetrain_(drivetrain), bodies_(std::move(bodies)), keep_(std::move(keep))
     {}
 
     const char* name() const override { return "drivetrain"; }
@@ -23,6 +27,7 @@ public:
 private:
     Drivetrain& drivetrain_;
     std::vector<BodyIndex> bodies_;
+    std::shared_ptr<const void> keep_;
 };
 
 Real sign(Real x)
@@ -65,18 +70,11 @@ Real Drivetrain::omega_to_rpm(Real omega_wheel_avg) const
     return omega_engine * Real(60.0) / (Real(2.0) * pi);
 }
 
-Drivetrain::Corners Drivetrain::corners_of(const VehicleModel& vm)
-{
-    Corners corners;
-    for (std::size_t c = 0; c < 4; ++c) corners[c] = {vm.tires[c], vm.wheel_bodies[c], vm.carrier_bodies[c]};
-    return corners;
-}
-
-Drivetrain::Corners Drivetrain::corners_of(const VehicleHandle& vh)
+Drivetrain::Corners Drivetrain::corners_of(const Vehicle& car)
 {
     Corners corners;
     for (std::size_t c = 0; c < 4; ++c) {
-        const CornerHandle& h = vh.corners[c];
+        const VehicleCorner& h = car.corners[c];
         corners[c] = {h.tire, h.wheel_body, h.upright_body};
     }
     return corners;
@@ -99,17 +97,10 @@ void Drivetrain::set_corners(const kernel::Simulator& sim, BodyIndex chassis, co
     }
 }
 
-void Drivetrain::initialize(kernel::Simulator& sim, const VehicleModel& vm)
+void Drivetrain::initialize(kernel::Simulator& sim, const Vehicle& car)
 {
-    set_corners(sim, vm.chassis_body, corners_of(vm));
-    roll_wheels(sim, vm);
-    initialize_from_spins(sim);
-}
-
-void Drivetrain::initialize(kernel::Simulator& sim, const VehicleHandle& vh)
-{
-    set_corners(sim, vh.chassis_body, corners_of(vh));
-    roll_wheels(sim, vh);
+    set_corners(sim, car.chassis_body, corners_of(car));
+    car.roll_wheels(sim);
     initialize_from_spins(sim);
 }
 
@@ -176,7 +167,8 @@ void Drivetrain::update_torques(const std::array<Real, 4>& omega)
 
 Real Drivetrain::free_torque(int c) const
 {
-    return drive_torque[c] + corners_[static_cast<std::size_t>(c)].tire->last_axle_moment;
+    const Real other = other_drive_torque ? other_drive_torque(c) : Real(0.0);
+    return drive_torque[c] + other + corners_[static_cast<std::size_t>(c)].tire->last_axle_moment;
 }
 
 void Drivetrain::apply_torques(const std::vector<RigidBodyState>& states, std::vector<RigidBodyForces>& forces)
@@ -277,7 +269,8 @@ bool Drivetrain::is_driven(int corner) const
     return false;
 }
 
-void Drivetrain::connect(kernel::Simulator& sim, BodyIndex chassis, const Corners& corners)
+void Drivetrain::connect(kernel::Simulator& sim, BodyIndex chassis, const Corners& corners,
+                         std::shared_ptr<const void> keep)
 {
     set_corners(sim, chassis, corners);
     std::vector<BodyIndex> bodies{chassis};
@@ -286,22 +279,29 @@ void Drivetrain::connect(kernel::Simulator& sim, BodyIndex chassis, const Corner
         bodies.push_back(c.wheel);
     }
     sim.attach(*this);
-    sim.system.force_elements.push_back(std::make_shared<DrivetrainTorques>(*this, std::move(bodies)));
+    sim.system.force_elements.push_back(std::make_shared<DrivetrainTorques>(*this, std::move(bodies), std::move(keep)));
     sim_ = &sim;
+    from_rest(sim.time);
+}
+
+void Drivetrain::from_rest(Real t)
+{
     omega_last_step_ = wheel_omega;
-    last_step_time_ = sim.time;
+    last_step_time_ = t;
     wheel_locked.fill(false);
     for (int c = 0; c < 4; ++c) brake_direction_[c] = sign(wheel_omega[c]);
 }
 
-void Drivetrain::connect(kernel::Simulator& sim, const VehicleModel& vm)
+void Drivetrain::start(const kernel::Simulator& sim)
 {
-    connect(sim, vm.chassis_body, corners_of(vm));
+    initialize_from_spins(sim);
+    from_rest(sim.time);
 }
 
-void Drivetrain::connect(kernel::Simulator& sim, const VehicleHandle& vh)
+void Drivetrain::connect(kernel::Simulator& sim, const Vehicle& car)
 {
-    connect(sim, vh.chassis_body, corners_of(vh));
+    connect(sim, car.chassis_body, corners_of(car),
+            car.drivetrain.get() == this ? std::shared_ptr<const void>(car.drivetrain) : nullptr);
 }
 
 Real Drivetrain::driven_wheel_speed(const std::array<Real, 4>& omega) const

@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "mbd/analysis/bicycle_model.hpp"
+#include "support/simple_car.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -422,7 +423,7 @@ TEST_CASE("Bicycle: yaw rate gain decreases with speed for understeer vehicle",
 }
 
 // ============================================================================
-// Construct from VehicleParams
+// Construct from a car's specification
 // ============================================================================
 
 TEST_CASE("Bicycle: FromVehicle produces consistent model",
@@ -430,8 +431,8 @@ TEST_CASE("Bicycle: FromVehicle produces consistent model",
 {
     using namespace mbd;
 
-    VehicleParams vp;
-    auto bp = BicycleModelParams::FromVehicle(vp);
+    mbd_test::SimpleCar vp;
+    auto bp = BicycleModelParams::FromVehicle(vp.spec());
     BicycleModel bm(bp);
 
     // Mass should match total vehicle mass
@@ -440,6 +441,15 @@ TEST_CASE("Bicycle: FromVehicle produces consistent model",
     // Axle distances should match
     REQUIRE_THAT(bp.front_axle_x, WithinAbs(vp.front_axle_x, eps));
     REQUIRE_THAT(bp.rear_axle_x, WithinAbs(vp.rear_axle_x, eps));
+
+    // Off the middle (task 8.3): the wheels' 160 kg lie midway, the chassis's
+    // 1400 kg 1.0 m behind the front axle: the centre of mass of the whole is
+    // at (1400 x 1.0 + 160 x 1.35) / 1560 = 1.0358974 m from it.
+    VehicleTemplate off = vp.spec();
+    off.chassis.com.x() += 0.35;
+    const BicycleModelParams moved = BicycleModelParams::FromVehicle(off);
+    REQUIRE_THAT(moved.front_axle_x, WithinAbs((1400.0 * 1.0 + 160.0 * 1.35) / 1560.0, 1e-12));
+    REQUIRE_THAT(moved.wheelbase(), WithinAbs(2.7, 1e-12));
 
     // Loads should sum to total weight
     REQUIRE_THAT(bm.front_axle_load() + bm.rear_axle_load(),

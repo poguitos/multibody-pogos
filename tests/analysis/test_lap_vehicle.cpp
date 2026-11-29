@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include "mbd/analysis/lap_vehicle.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::WithinAbs;
 

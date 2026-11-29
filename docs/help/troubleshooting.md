@@ -250,7 +250,7 @@ The template's springs have no rebound stops: a hanging wheel is pushed past
 the end of its travel and the upright turns (before task 7.3 its tyre's
 contact point was fixed on the upright, and left the ground with it; it is
 now found from the wheel plane, but the folded linkage remains). Start with
-every tyre loaded (from `set_vehicle_equilibrium`, or within a centimetre of
+every tyre loaded (from `Vehicle::place`, or within a centimetre of
 it) until the builders gain rebound stops (task 7.x). *(Static
 equilibrium.)*
 
@@ -449,7 +449,7 @@ at any step at a fixed cost. Multirate RK4 no longer helps here: since task
 
 **A moving vehicle's tyres skid in the first milliseconds.** Its wheels are
 bodies on spin joints (task 7.3): a chassis given a speed in `sim.v` leaves
-them at rest, and its tyres start locked. Call `roll_wheels(sim, vehicle)`
+them at rest, and its tyres start locked. Use `Vehicle::set_speed`, or call `Vehicle::roll_wheels`
 after setting the speed (`Drivetrain::initialize` does it). *(The wheel.)*
 
 **A stiff model needs tiny steps.** A very stiff spring, bushing or contact

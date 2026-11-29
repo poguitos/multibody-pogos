@@ -35,7 +35,7 @@
 #include "mbd/vehicle/drivetrain.hpp"
 #include "mbd/vehicle/mass_properties.hpp"
 #include "mbd/vehicle/parameters.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::StartsWith;
@@ -351,9 +351,9 @@ TEST_CASE("Vehicle files: a car from its file drives exactly as the original", "
     for (std::size_t k = 0; k < 2; ++k) {
         kernel::System sys;
         const VehicleTemplate car = k == 0 ? t : io::vehicle_from_json(io::vehicle_to_json(t));
-        VehicleHandle vh = build_vehicle(sys, car);
+        Vehicle vh = build_vehicle(sys, car, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.v(3) = 20.0;   // the free joint's linear velocity along X
         Drivetrain drivetrain(car.drivetrain);
         drivetrain.initialize(sim, vh);
@@ -795,9 +795,9 @@ TEST_CASE("Vehicle files: a car with its curves, map and tyres in files of their
     // front axle's 2 (34 + 2 * 4 + 12) = 108 and its rack 1; the rear's 2 (34
     // + 9 + 12) = 110: 1544 kg.
     kernel::System sys;
-    const VehicleHandle vh = build_vehicle(sys, t);
+    const Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
     const MassReport r = mass_report(sim, vh);
     CHECK_THAT(r.total_mass, WithinRel(1544.0, 1e-12));
@@ -815,8 +815,8 @@ TEST_CASE("Vehicle files: a spring's curve carries the design force at the desig
     VehicleTemplate t = VehicleTemplate::SportsCar();
     const auto front = [](const VehicleTemplate& car) {
         kernel::System sys;
-        const VehicleHandle vh = build_vehicle(sys, car);
-        const CornerHandle& c = vh.corners[0];
+        const Vehicle vh = build_vehicle(sys, car, ModelOptions::rolling_chassis());
+        const VehicleCorner& c = vh.corners[0];
         return std::array<Real, 4>{c.design_spring_force, c.design_spring_length, c.spring->params().free_length,
                                    c.spring->law(c.design_spring_length, 0.0).force};
     };
@@ -840,7 +840,7 @@ TEST_CASE("Vehicle files: a spring's curve carries the design force at the desig
     VehicleTemplate sedan = VehicleTemplate::DefaultSedan();
     sedan.rear_axle.damper_curve = Curve::linear(100.0);
     kernel::System sys;
-    CHECK_THAT(error_of([&] { (void)build_vehicle(sys, sedan); }), StartsWith("MBD-V011"));
+    CHECK_THAT(error_of([&] { (void)build_vehicle(sys, sedan, ModelOptions::rolling_chassis()); }), StartsWith("MBD-V011"));
 }
 
 TEST_CASE("Vehicle files: an error in a file that the car names gives that file, the line, and the field",

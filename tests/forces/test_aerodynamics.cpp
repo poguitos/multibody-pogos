@@ -11,7 +11,7 @@
 
 #include "mbd/forces/aerodynamics.hpp"
 #include "mbd/forces/road.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 
 // Aerodynamic forces. The force element reads only the chassis's world
@@ -269,8 +269,7 @@ TEST_CASE("Aero: terminal velocity from constant forward force", "[aero][termina
 // Vehicle template integration
 // ============================================================================
 
-TEST_CASE("Aero: install_aerodynamics returns nullptr when both CdA and ClA are zero",
-          "[aero][template]")
+TEST_CASE("Aero: a car without a drag and a downforce area or a map has no aerodynamic forces", "[aero][template]")
 {
     using namespace mbd;
 
@@ -279,26 +278,27 @@ TEST_CASE("Aero: install_aerodynamics returns nullptr when both CdA and ClA are 
     tmpl.chassis.ClA = 0.0;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
-
-    auto* aero = vh.install_aerodynamics(sys);
-    REQUIRE(aero == nullptr);
+    auto vh = build_vehicle(sys, tmpl);   // every part
+    REQUIRE(vh.aerodynamics == nullptr);
 }
 
-TEST_CASE("Aero: install_aerodynamics adds force element", "[aero][template]")
+TEST_CASE("Aero: the builder adds the aerodynamic forces, and leaves them out when asked", "[aero][template]")
 {
     using namespace mbd;
 
     auto tmpl = VehicleTemplate::DefaultSedan();
     tmpl.chassis.CdA = 0.7;
 
-    kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
-
-    const size_t n_before = sys.force_elements.size();
-    auto* aero = vh.install_aerodynamics(sys);
-    REQUIRE(aero != nullptr);
-    REQUIRE(sys.force_elements.size() == n_before + 1);
+    kernel::System with, without;
+    ModelOptions options = ModelOptions::rolling_chassis();
+    const auto bare = build_vehicle(without, tmpl, options);
+    options.aerodynamics = true;
+    const auto vh = build_vehicle(with, tmpl, options);
+    REQUIRE(bare.aerodynamics == nullptr);
+    REQUIRE(vh.aerodynamics != nullptr);
+    REQUIRE(vh.aerodynamics->params.CdA == 0.7);
+    REQUIRE(with.force_elements.size() == without.force_elements.size() + 1);
+    REQUIRE(with.force_elements.back().get() == vh.aerodynamics);
 }
 
 TEST_CASE("Aero: drivetrain + aero coexist without exceptions",
@@ -311,27 +311,23 @@ TEST_CASE("Aero: drivetrain + aero coexist without exceptions",
     tmpl.chassis.ClA = 0.0;
 
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl);   // every part
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.connect(sim);
+    vh.place(sim);
     sim.initialize();
-
-    Drivetrain dt(tmpl.drivetrain);
-    dt.initialize(sim, vh);
-    dt.connect(sim, vh);
-    auto* aero = vh.install_aerodynamics(sys);
-    REQUIRE(aero != nullptr);
+    REQUIRE(vh.aerodynamics != nullptr);
 
     // Let the vehicle settle at idle (no throttle) for half a second first.
     // This avoids transient mismatches between drivetrain initial state and
     // chassis state.
-    dt.throttle = 0.0;
+    vh.set_throttle(0.0);
     REQUIRE_NOTHROW(sim.run(0.5, 0.001));
 
     // Now apply moderate throttle and run.
-    dt.throttle = 0.3;
+    vh.set_throttle(0.3);
     REQUIRE_NOTHROW(sim.run(2.0, 0.001));
 
     // Vehicle should be moving forward, at a sane speed.
@@ -349,22 +345,20 @@ TEST_CASE("Aero: downforce reduces ride height at speed", "[aero][downforce]")
         auto tmpl = VehicleTemplate::DefaultSedan();
         tmpl.chassis.CdA = 0.0;
         tmpl.chassis.ClA = ClA;
+        ModelOptions options = ModelOptions::rolling_chassis();
+        options.aerodynamics = true;
 
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, options);
 
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
 
         // Set the speed gently — give the system stable forward motion
         const int v_forward = sys.model.idx_v[vh.chassis_body] + 3;
         sim.v(v_forward) = 30.0;
         sim.initialize();
-
-        if (ClA > 0.0) {
-            vh.install_aerodynamics(sys);
-        }
 
         // Light speed-control to keep velocity ~constant at 30 m/s
         sim.force_callback = [&](kernel::Simulator& s, Real, VecX& tau) {

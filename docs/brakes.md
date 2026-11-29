@@ -42,17 +42,21 @@ was checked, and what it leaves out.
 ## Using it
 
 ```cpp
-mbd::BrakeSystemParams bp;
-bp.abs = true;
-mbd::BrakeSystem brakes(bp);
-brakes.connect(sim, vehicle);    // a VehicleHandle or a VehicleModel, after the simulator is placed
-brakes.pedal = 0.5;
+tmpl.brake_system = mbd::BrakeSystemParams{};
+tmpl.brake_system->abs = true;
+mbd::Vehicle car = mbd::build_vehicle(sys, tmpl);   // a car with a brake system is built with it
+mbd::kernel::Simulator sim(sys);
+car.connect(sim);
+car.place(sim);
+sim.initialize();
+car.set_brake(0.5);
 sim.run(3.0, 5e-4);
 ```
 
-With the powertrain of task 7.8, give the brakes the shafts' torques, so a
-wheel is not locked against its drive:
-`brakes.drive_torque = [&pt](int c) { return pt.shaft_torque[c]; };`.
+`build_vehicle` gives the brakes the torque of the car's drive (its powertrain's
+shafts, or its drivetrain's), so that a wheel is not locked against it. On
+bodies of your own, `BrakeSystem::connect(sim, corners)`, with
+`brakes.drive_torque` set by hand.
 
 `locked`, `releasing` and `torque_applied` say what each wheel's brake did
 in the last step.

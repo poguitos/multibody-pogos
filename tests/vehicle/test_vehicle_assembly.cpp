@@ -7,7 +7,7 @@
 #include "mbd/kernel/algorithms.hpp"
 #include "mbd/kernel/assembly.hpp"
 #include "mbd/kernel/simulator.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 #include "support/rng.hpp"
 
@@ -20,10 +20,10 @@ TEST_CASE("Assembly: the sedan's disturbed suspension is assembled with the chas
     tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
     tmpl.rear_axle.suspension_type = SuspensionType::DoubleWishbone;
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
     const kernel::Model& model = sys.model;
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
     REQUIRE(sim.last_projection().converged);
     const VecX q_closed = sim.q;

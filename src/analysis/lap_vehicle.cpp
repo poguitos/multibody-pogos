@@ -1,6 +1,7 @@
 #include "mbd/analysis/lap_vehicle.hpp"
 
 #include "mbd/vehicle/mass_properties.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 namespace mbd {
 
@@ -23,10 +24,10 @@ LapVehicle make_lap_vehicle(const VehicleTemplate& tmpl)
     // rest at its design position (task 7.11) ---
     {
         kernel::System sys;
-        const VehicleHandle vh = build_vehicle(sys, tmpl);
+        const Vehicle car = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
-        set_vehicle_equilibrium(sim, vh);
-        lv.cg_height = mass_report(sim, vh).cg_height;
+        car.place(sim);
+        lv.cg_height = mass_report(sim, car).cg_height;
     }
 
     // --- Wheelbase ---

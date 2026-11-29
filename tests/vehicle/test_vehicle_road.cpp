@@ -8,7 +8,7 @@
 
 #include "mbd/forces/road.hpp"
 #include "mbd/kernel/simulator.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using namespace mbd;
 
@@ -28,11 +28,11 @@ TEST_CASE("Vehicle on a road: over a ramp, the sedan ends higher by the ramp's r
     auto final_height = [](std::shared_ptr<const Road> road) {
         const auto tmpl = VehicleTemplate::DefaultSedan();
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         vh.set_road(road);
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         const int v_forward = sys.model.idx_v[vh.chassis_body] + 3;   // along the chassis's X
         sim.v(v_forward) = 8.0;
         sim.initialize();
@@ -52,7 +52,7 @@ TEST_CASE("Vehicle on a road: over a ramp, the sedan ends higher by the ramp's r
 TEST_CASE("Vehicle on a road: a null road is refused (MBD-F051)", "[vehicle][road]")
 {
     kernel::System sys;
-    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan());
+    auto vh = build_vehicle(sys, VehicleTemplate::DefaultSedan(), ModelOptions::rolling_chassis());
     try {
         vh.set_road(nullptr);
         FAIL("no error");

@@ -26,7 +26,7 @@
 #include "mbd/kernel/constrained_dynamics.hpp"
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/kernel/tree_cholesky.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 
 using namespace mbd;
@@ -217,10 +217,10 @@ int main()
         tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
         tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         Drivetrain dt(tmpl.drivetrain);
         dt.initialize(sim, vh);
@@ -286,11 +286,11 @@ int main()
         tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
         tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
         sim.method = method;
         sim.implicit_control.stabilized_index2 = run.stabilized;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         Drivetrain dt(tmpl.drivetrain);
         dt.initialize(sim, vh);
@@ -301,11 +301,11 @@ int main()
 
         // A fresh run for the single steps.
         kernel::System sys2;
-        auto vh2 = build_vehicle(sys2, tmpl);
+        auto vh2 = build_vehicle(sys2, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim2(sys2);
         sim2.method = method;
         sim2.implicit_control.stabilized_index2 = run.stabilized;
-        set_vehicle_equilibrium(sim2, vh2);
+        vh2.place(sim2);
         sim2.initialize();
         Drivetrain dt2(tmpl.drivetrain);
         dt2.initialize(sim2, vh2);
@@ -351,10 +351,10 @@ int main()
         tmpl.rear_axle.suspension_type  = SuspensionType::DoubleWishbone;
         tmpl.front_axle.tyre_model = tmpl.rear_axle.tyre_model = tyre;
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         Drivetrain dt(tmpl.drivetrain);
         dt.initialize(sim, vh);

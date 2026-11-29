@@ -53,7 +53,8 @@ carrier is beyond RK4's reach at the car's steps.
 mbd::PowertrainParams p;
 p.engine = mbd::EngineMap::from(tmpl.drivetrain.engine);
 mbd::Powertrain pt(p);
-pt.connect(sim, vehicle);     // after the simulator is made and placed
+pt.connect(sim, vehicle);     // after the simulator is made and placed; a car whose specification has a
+                              // powertrain does it itself (Vehicle::connect)
 pt.throttle = 1.0;
 sim.run(2.0, 5e-4);
 ```

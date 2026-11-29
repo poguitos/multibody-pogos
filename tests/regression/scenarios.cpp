@@ -23,7 +23,7 @@
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/kernel/statics.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 #include "kernel/bushed_pendulum.hpp"
 #include "kernel/four_bar.hpp"
@@ -142,10 +142,10 @@ Record hmmwv(Real scale, bool bushed, Integrator method, Real step, Real duratio
 /// The chassis is recorded at the point that was its frame's origin before
 /// task 8.1 moved that origin to the front axle on the ground: each preset's
 /// chassis centre of mass. The references, recorded before, still hold.
-std::vector<Real> chassis_channels(const Simulator& sim, const VehicleHandle& vh)
+std::vector<Real> chassis_channels(const Simulator& sim, const Vehicle& vh)
 {
     const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
-    const Vec3 r = s.q_WB * vh.tmpl.chassis.com;
+    const Vec3 r = s.q_WB * vh.spec.chassis.com;
     const Vec3 p = s.p_WB + r, v = s.v_WB + s.w_WB.cross(r);
     return {p.x(), p.y(), p.z(), v.x(), v.y(), v.z(), s.w_WB.x(), s.w_WB.y(), s.w_WB.z()};
 }
@@ -153,15 +153,15 @@ std::vector<Real> chassis_channels(const Simulator& sim, const VehicleHandle& vh
 /// Move the car along world X so that the point recorded by chassis_channels
 /// is at X = 0, where the references (recorded before task 8.1) had it: a
 /// scenario on an uneven road must meet the same stretch of it.
-void place_as_recorded(Simulator& sim, const VehicleHandle& vh)
+void place_as_recorded(Simulator& sim, const Vehicle& vh)
 {
     const auto& s = sim.states()[static_cast<std::size_t>(vh.chassis_body)];
-    const Real x = (s.p_WB + s.q_WB * vh.tmpl.chassis.com).x();
+    const Real x = (s.p_WB + s.q_WB * vh.spec.chassis.com).x();
     sim.q(sim.system.model.idx_q[static_cast<std::size_t>(vh.chassis_body)]) -= x;
     sim.refresh();
 }
 
-std::vector<Real> sedan_channels(const Simulator& sim, const VehicleHandle& vh)
+std::vector<Real> sedan_channels(const Simulator& sim, const Vehicle& vh)
 {
     std::vector<Real> c = chassis_channels(sim, vh);
     for (Index k = 0; k < sim.x.size(); ++k) c.push_back(sim.x(k));
@@ -186,11 +186,11 @@ Record sedan_drive(Real scale)
 {
     const VehicleTemplate tmpl = VehicleTemplate::DefaultSedan();
     System sys;
-    VehicleHandle vh = build_vehicle(sys, tmpl);
+    Vehicle vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
     sys.model.gravity *= scale;
     Simulator sim(sys);
     sim.method = Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     place_as_recorded(sim, vh);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
@@ -214,11 +214,11 @@ Record sedan_slalom(Real scale)
 {
     const VehicleTemplate tmpl = VehicleTemplate::DefaultSedan();
     System sys;
-    VehicleHandle vh = build_vehicle(sys, tmpl);
+    Vehicle vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
     sys.model.gravity *= scale;
     Simulator sim(sys);
     sim.method = Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     place_as_recorded(sim, vh);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
@@ -237,7 +237,7 @@ Record sedan_slalom(Real scale)
 /// The chassis's placement and velocities, then for each corner (FL, FR, RL,
 /// RR) its tyre's vertical and lateral forces at the last evaluation and its
 /// upright's toe and camber, then the state elements' states.
-std::vector<Real> car_channels(const Simulator& sim, const VehicleHandle& vh)
+std::vector<Real> car_channels(const Simulator& sim, const Vehicle& vh)
 {
     std::vector<Real> c = chassis_channels(sim, vh);
     for (int k = 0; k < 4; ++k) {
@@ -282,14 +282,14 @@ Record sports_car_turn(Real scale)
     // chassis's centre of mass (ISO 8855).
     tmpl.chassis.aero_cop = tmpl.chassis.com + Vec3(0.2, 0.03, 0.05);
     System sys;
-    VehicleHandle vh = build_vehicle(sys, tmpl);
+    ModelOptions options = ModelOptions::rolling_chassis();
+    options.aerodynamics = true;
+    Vehicle vh = build_vehicle(sys, tmpl, options);
     sys.model.gravity *= scale;
     Simulator sim(sys);
     sim.method = Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     place_as_recorded(sim, vh);
-    vh.install_anti_roll_bars(sys, sim.states());
-    vh.install_aerodynamics(sys);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
     dt.initialize(sim, vh);
@@ -312,11 +312,11 @@ Record hatchback_brake(Real scale)
 {
     const VehicleTemplate tmpl = VehicleTemplate::FWDHatchback();
     System sys;
-    VehicleHandle vh = build_vehicle(sys, tmpl);
+    Vehicle vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
     sys.model.gravity *= scale;
     Simulator sim(sys);
     sim.method = Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     place_as_recorded(sim, vh);
     sim.initialize();
     Drivetrain dt(tmpl.drivetrain);
@@ -346,7 +346,7 @@ Record sedan_rough_road(Real scale)
 {
     const VehicleTemplate tmpl = VehicleTemplate::DefaultSedan();
     System sys;
-    VehicleHandle vh = build_vehicle(sys, tmpl);
+    Vehicle vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
     Iso8608Params road;
     road.road_class = Iso8608Class::C;
     road.seed = 1;
@@ -355,7 +355,7 @@ Record sedan_rough_road(Real scale)
     sys.model.gravity *= scale;
     Simulator sim(sys);
     sim.method = Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     place_as_recorded(sim, vh);
     sim.v(sys.model.idx_v[static_cast<std::size_t>(vh.chassis_body)] + 3) = 15.0;   // forward
     sim.initialize();
@@ -384,10 +384,10 @@ Record sedan_rough_road(Real scale)
 Record sedan_modes(Real scale)
 {
     System sys;
-    VehicleHandle vh = build_vehicle(sys, VehicleTemplate::DefaultSedan());
+    Vehicle vh = build_vehicle(sys, VehicleTemplate::DefaultSedan(), ModelOptions::rolling_chassis());
     sys.model.gravity *= scale;
     Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     place_as_recorded(sim, vh);
     sim.initialize();
     StaticOptions options;

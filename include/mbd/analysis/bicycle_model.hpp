@@ -13,7 +13,7 @@
 
 #include "mbd/core/core.hpp"
 #include "mbd/forces/pacejka.hpp"
-#include "mbd/vehicle/vehicle.hpp"
+#include "mbd/vehicle/vehicle_template.hpp"
 
 #include <vector>
 #include <cmath>
@@ -34,8 +34,11 @@ struct BicycleModelParams {
 
     Real wheelbase() const { return front_axle_x + rear_axle_x; }
 
-    /// Construct from VehicleParams.
-    static BicycleModelParams FromVehicle(const VehicleParams& vp);
+    /// From a car's specification: its mass, its centre of mass's distances
+    /// from the axles by the lever rule on the loads of the car built from it
+    /// (Vehicle::design_tyre_load), each axle's tyre reduced to the simple
+    /// formula.
+    static BicycleModelParams FromVehicle(const VehicleTemplate& spec);
 };
 
 // ============================================================================

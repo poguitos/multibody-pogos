@@ -11,7 +11,8 @@
 
 #include "mbd/forces/simple_tyres.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
+#include "support/simple_car.hpp"
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
@@ -31,9 +32,9 @@ namespace
     /// started them before task 7.3 (its spins from R_free x 0.97): a release
     /// transient for the spins to settle from, which they no longer have when
     /// roll_wheels starts them at free rolling exactly.
-    void spin_off_free_rolling(mbd::kernel::Simulator& sim, const mbd::VehicleModel& vm)
+    void spin_off_free_rolling(mbd::kernel::Simulator& sim, const mbd::Vehicle& vm)
     {
-        for (std::size_t c = 0; c < 4; ++c) sim.v(vm.spin_v[c]) *= 1.03;
+        for (std::size_t c = 0; c < 4; ++c) sim.v(mbd_test::spin_v(sim.system.model, vm, c)) *= 1.03;
         sim.refresh();
     }
 
@@ -44,12 +45,12 @@ namespace
     /// rolling resistance (nothing slows the coasting car). With the lag the
     /// spins couple to the tread's spring instead, and RK4 steps the car at
     /// 0.5 m/s in 5 ms (measured: every wheel within 1.3e-3 of free rolling).
-    mbd::VehicleModel build_stiff_car(mbd::kernel::System& sys)
+    mbd::Vehicle build_stiff_car(mbd::kernel::System& sys)
     {
-        mbd::VehicleParams vp;
+        mbd_test::SimpleCar vp;
         vp.tyre.QSY1 = vp.tyre.QSY3 = vp.tyre.QSY4 = 0.0;
-        mbd::VehicleModel vm = mbd::build_simple_vehicle(sys, vp);
-        for (mbd::FullTireForce* t : vm.tires) t->lag = false;
+        mbd::Vehicle vm = vp.build(sys);
+        for (mbd::VehicleCorner& k : vm.corners) k.tire->lag = false;
         return vm;
     }
 
@@ -62,17 +63,17 @@ namespace
         mbd::Real mean_early, mean_late, speed_end, moved_back;
         bool locked;
     };
-    SlopeRun held_on_slope(const mbd::VehicleParams& vp, bool lag)
+    SlopeRun held_on_slope(const mbd_test::SimpleCar& vp, bool lag)
     {
         using namespace mbd;
         const Real beta = std::atan(0.1);
         kernel::System sys;
-        auto vm = build_simple_vehicle(sys, vp);
+        auto vm = vp.build(sys);
         sys.model.gravity = g_accel * Vec3(-std::sin(beta), 0.0, -std::cos(beta));   // after: the builder sets it
-        for (FullTireForce* t : vm.tires) t->lag = lag;
+        for (mbd::VehicleCorner& k : vm.corners) k.tire->lag = lag;
         kernel::Simulator sim(sys);
         sim.method = kernel::Integrator::RK4;
-        set_vehicle_equilibrium(sim, vm);
+        vm.place(sim);
         sim.initialize();
         const Real x0 = sim.states()[static_cast<std::size_t>(vm.chassis_body)].p_WB.x();
 
@@ -97,7 +98,7 @@ namespace
 
     /// How far that car rolls back by hand (the slope test below): the
     /// tyres' carcass springs c_x and the pitch on the springs and tyres.
-    mbd::Real slope_roll_back(const mbd::VehicleParams& vp, mbd::Real cx)
+    mbd::Real slope_roll_back(const mbd_test::SimpleCar& vp, mbd::Real cx)
     {
         using namespace mbd;
         const Real beta = std::atan(0.1);
@@ -278,12 +279,12 @@ TEST_CASE("Drivetrain: standing start accelerates the vehicle", "[drivetrain][dy
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.initialize();
 
     Drivetrain dt;
@@ -330,16 +331,16 @@ TEST_CASE("Drivetrain: braking deceleration matches the hand calculation",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
+    mbd_test::SimpleCar vp;
     // The tyres' rolling resistance set aside (task 7.4; the coasting test
     // below has it): this is the brakes' torque against the car's and the
     // wheels' inertia.
     vp.tyre.QSY1 = vp.tyre.QSY3 = vp.tyre.QSY4 = 0.0;
-    auto vm = build_simple_vehicle(sys, vp);
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(3) = 20.0; // Start at 20 m/s
     sim.initialize();
 
@@ -381,8 +382,8 @@ TEST_CASE("Drivetrain: braking deceleration matches the hand calculation",
     Real force_from_torque = 0.0;
     Real inertia_as_mass   = 0.0;
     for (int c = 0; c < 4; ++c) {
-        const Real R = vm.tires[c]->get_rolling_radius();
-        const Real r = vm.tires[c]->R_free - vm.tires[c]->get_deflection();
+        const Real R = vm.corners[c].tire->get_rolling_radius();
+        const Real r = vm.corners[c].tire->R_free - vm.corners[c].tire->get_deflection();
         force_from_torque += dt.brake_torque_out[c] / r;
         inertia_as_mass   += dt.wheel_inertia[c] / (R * r);
     }
@@ -398,12 +399,12 @@ TEST_CASE("Drivetrain: braking deceleration matches the hand calculation",
     // Every tyre brakes, driven or not, with the force its brake asks for
     // (less the small part that slows the wheel itself).
     for (int c = 0; c < 4; ++c) {
-        const Real R = vm.tires[c]->get_rolling_radius();
-        const Real r = vm.tires[c]->R_free - vm.tires[c]->get_deflection();
+        const Real R = vm.corners[c].tire->get_rolling_radius();
+        const Real r = vm.corners[c].tire->R_free - vm.corners[c].tire->get_deflection();
         const Real F_expected =
             (dt.brake_torque_out[c] - dt.wheel_inertia[c] * a_expected / R) / r;
         INFO("corner " << c);
-        REQUIRE_THAT(-vm.tires[c]->get_Fx(), WithinRel(F_expected, 0.03));
+        REQUIRE_THAT(-vm.corners[c].tire->get_Fx(), WithinRel(F_expected, 0.03));
         REQUIRE(dt.wheel_omega[c] > 0.0); // still rolling
     }
 }
@@ -414,12 +415,12 @@ TEST_CASE("Drivetrain: full braking decelerates at the grip limit",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(3) = 20.0;
     sim.initialize();
 
@@ -472,7 +473,7 @@ TEST_CASE("Drivetrain: full braking decelerates at the grip limit",
     // All four tyres brake; no wheel turns backwards.
     for (int c = 0; c < 4; ++c) {
         INFO("corner " << c);
-        REQUIRE(vm.tires[c]->get_Fx() < 0.0);
+        REQUIRE(vm.corners[c].tire->get_Fx() < 0.0);
         REQUIRE(dt.wheel_omega[c] >= 0.0);
     }
 }
@@ -521,11 +522,11 @@ TEST_CASE("Drivetrain: braking to a stop locks the wheels, and the car stays sto
               : method == kernel::Integrator::RadauIIA         ? "Radau IIA"
                                                                : "linearly implicit Euler"));
         kernel::System sys;
-        VehicleParams vp;
-        auto vm = build_simple_vehicle(sys, vp);
+        mbd_test::SimpleCar vp;
+        auto vm = vp.build(sys);
         kernel::Simulator sim(sys);
         sim.method = method;
-        set_vehicle_equilibrium(sim, vm);
+        vm.place(sim);
         sim.v(3) = 5.0;
         sim.initialize();
 
@@ -607,7 +608,7 @@ TEST_CASE("Drivetrain: a car held on its brakes on a slope stays put",
     // 5-10 s; allowed 10 % (the axles' loads, and the shifts, which fade
     // in with the speed's square: 5e-5 of them at this speed).
     using namespace mbd;
-    VehicleParams vp;
+    mbd_test::SimpleCar vp;
     const MagicFormulaTyre tyre(vp.tyre);
     const MagicFormulaOutput at_rest = tyre.characteristics(vp.weight_per_wheel(), 0.0);
     REQUIRE(at_rest.Fx == 0.0);   // faded out at rest
@@ -643,7 +644,7 @@ TEST_CASE("Drivetrain: a car on a simple tyre, held on its brakes on a slope, st
     // means over 5-6 s and 9-10 s within 1e-5 m, the speed at 10 s under
     // 1e-5 m/s.
     using namespace mbd;
-    VehicleParams vp;
+    mbd_test::SimpleCar vp;
     const Real x_static = slope_roll_back(vp, 358066.0);
     const std::shared_ptr<const TyreModel> models[] = {std::make_shared<LinearTyre>(LinearTyreParams{}),
                                                        std::make_shared<FialaTyre>(FialaTyreParams{}),
@@ -675,11 +676,11 @@ TEST_CASE("Drivetrain: Dormand-Prince reproduces RK4's braking deceleration",
 
     auto deceleration = [](kernel::Integrator method, kernel::IntegratorStats& stats) {
         kernel::System sys;
-        VehicleParams vp;
-        auto vm = build_simple_vehicle(sys, vp);
+        mbd_test::SimpleCar vp;
+        auto vm = vp.build(sys);
         kernel::Simulator sim(sys);
         sim.method = method;
-        set_vehicle_equilibrium(sim, vm);
+        vm.place(sim);
         sim.v(3) = 20.0;
         sim.initialize();
         Drivetrain dt;
@@ -712,12 +713,12 @@ TEST_CASE("Drivetrain: coasting approximately maintains speed", "[drivetrain][co
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(3) = 15.0;
     sim.initialize();
 
@@ -787,7 +788,7 @@ TEST_CASE("Drivetrain: generalised-alpha rolls the car at low speed in steps of 
         auto vm = build_stiff_car(sys);
         kernel::Simulator sim(sys);
         sim.method = method;
-        set_vehicle_equilibrium(sim, vm);
+        vm.place(sim);
         sim.v(3) = 0.5;
         sim.initialize();
         Drivetrain dt;
@@ -800,7 +801,7 @@ TEST_CASE("Drivetrain: generalised-alpha rolls the car at low speed in steps of 
         for (int k = 0; k < steps; ++k) {
             sim.step(h);
             for (int c = 0; c < 4; ++c) {
-                const Real rolling = dt.wheel_omega[c] * vm.tires[c]->get_rolling_radius();
+                const Real rolling = dt.wheel_omega[c] * vm.corners[c].tire->get_rolling_radius();
                 r.worst = std::max(r.worst, std::abs(rolling - vx(sim)) / vx(sim));
             }
         }
@@ -832,12 +833,12 @@ TEST_CASE("Drivetrain: auto-shift changes up at the shift speed of each gear",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.initialize();
 
     Drivetrain dt;
@@ -911,12 +912,12 @@ TEST_CASE("Drivetrain: FWD drives front wheels and accelerates",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.initialize();
 
     Drivetrain dt;
@@ -935,7 +936,7 @@ TEST_CASE("Drivetrain: FWD drives front wheels and accelerates",
     // free rolling (positive slip).
     const Real omega_front_avg = 0.5 * (dt.wheel_omega[0] + dt.wheel_omega[1]);
     const Real omega_rear_avg  = 0.5 * (dt.wheel_omega[2] + dt.wheel_omega[3]);
-    const Real R_rear = vm.tires[2]->get_rolling_radius();
+    const Real R_rear = vm.corners[2].tire->get_rolling_radius();
     REQUIRE_THAT(omega_rear_avg * R_rear, WithinRel(vx(sim), 0.01));
     REQUIRE(omega_front_avg > omega_rear_avg);
 }
@@ -949,12 +950,12 @@ TEST_CASE("Drivetrain: RWD vehicle corners under power", "[drivetrain][cornering
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(3) = 10.0;
     sim.initialize();
 
@@ -978,7 +979,7 @@ TEST_CASE("Drivetrain: RWD vehicle corners under power", "[drivetrain][cornering
     sim.run(0.5, 0.001);
 
     // Apply steering
-    vm.set_front_steering(0.02);
+    vm.set_steering(0.02);
     const Real y_before = sim.states()[vm.chassis_body].p_WB.y();
 
     sim.run(3.0, 0.001);
@@ -1002,12 +1003,12 @@ TEST_CASE("Drivetrain: initialize matches wheel omega to vehicle speed",
     using namespace mbd;
 
     kernel::System sys;
-    VehicleParams vp;
-    auto vm = build_simple_vehicle(sys, vp);
+    mbd_test::SimpleCar vp;
+    auto vm = vp.build(sys);
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(3) = 20.0;
     sim.initialize();
 
@@ -1023,7 +1024,7 @@ TEST_CASE("Drivetrain: initialize matches wheel omega to vehicle speed",
 
     for (int c = 0; c < 4; ++c) {
         REQUIRE_THAT(dt.wheel_omega[c], WithinAbs(expected_omega, 1e-9));
-        REQUIRE_THAT(sim.v(vm.spin_v[c]), WithinAbs(expected_omega, 1e-9));
+        REQUIRE_THAT(sim.v(mbd_test::spin_v(sim.system.model, vm, c)), WithinAbs(expected_omega, 1e-9));
     }
     REQUIRE(dt.current_gear > 1);   // 20 m/s is past first gear's middle
 }
@@ -1051,7 +1052,7 @@ TEST_CASE("Drivetrain: linearly implicit Euler rolls the car at low speed in ste
     auto vm = build_stiff_car(sys);
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::LinearlyImplicitEuler;
-    set_vehicle_equilibrium(sim, vm);
+    vm.place(sim);
     sim.v(3) = 0.5;
     sim.initialize();
     Drivetrain dt;
@@ -1065,7 +1066,7 @@ TEST_CASE("Drivetrain: linearly implicit Euler rolls the car at low speed in ste
     for (int k = 0; k < 400; ++k) {
         sim.step(h);
         for (int c = 0; c < 4; ++c) {
-            const Real rolling = dt.wheel_omega[c] * vm.tires[c]->get_rolling_radius();
+            const Real rolling = dt.wheel_omega[c] * vm.corners[c].tire->get_rolling_radius();
             worst = std::max(worst, std::abs(rolling - vx(sim)) / vx(sim));
         }
     }
@@ -1074,7 +1075,7 @@ TEST_CASE("Drivetrain: linearly implicit Euler rolls the car at low speed in ste
     kernel::System ref_sys;
     auto ref_vm = build_stiff_car(ref_sys);
     kernel::Simulator ref(ref_sys);
-    set_vehicle_equilibrium(ref, ref_vm);
+    ref_vm.place(ref);
     ref.v(3) = 0.5;
     ref.initialize();
     Drivetrain ref_dt;
@@ -1120,10 +1121,10 @@ TEST_CASE("Drivetrain: on the sedan every linearly implicit step does the same w
         tmpl.front_axle.suspension_type = SuspensionType::DoubleWishbone;
         tmpl.rear_axle.suspension_type = SuspensionType::DoubleWishbone;
         kernel::System sys;
-        auto vh = build_vehicle(sys, tmpl);
+        auto vh = build_vehicle(sys, tmpl, ModelOptions::rolling_chassis());
         kernel::Simulator sim(sys);
         sim.method = method;
-        set_vehicle_equilibrium(sim, vh);
+        vh.place(sim);
         sim.initialize();
         Drivetrain dt(tmpl.drivetrain);
         dt.initialize(sim, vh);

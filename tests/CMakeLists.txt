@@ -123,6 +123,7 @@ mbd_add_test_exe(test_vehicle
     vehicle/test_subsystems.cpp
     vehicle/test_parameters.cpp
     vehicle/test_vehicle_files.cpp
+    vehicle/test_vehicle_handle.cpp
     test_vehicle.cpp
     test_vehicle_template.cpp
     test_steering.cpp

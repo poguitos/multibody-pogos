@@ -63,7 +63,7 @@ RigidBodyInertia chassis_inertia(const ChassisConfig& c)
     return body;
 }
 
-MassReport mass_report(const kernel::Simulator& sim, const VehicleHandle& vh)
+MassReport mass_report(const kernel::Simulator& sim, const Vehicle& vh)
 {
     const kernel::Model& model = sim.system.model;
     const kernel::Data& data = sim.data();
@@ -78,7 +78,7 @@ MassReport mass_report(const kernel::Simulator& sim, const VehicleHandle& vh)
     auto in_chassis = [&](const Vec3& p_W) { return Vec3(Rt * (p_W - chassis.p_WB)); };
 
     MassReport r;
-    r.name = vh.tmpl.name;
+    r.name = vh.spec.name;
 
     // Each body's centre of mass and inertia in the chassis frame; the total
     // and the centre of mass first, then the inertia about that point (no
@@ -120,7 +120,7 @@ MassReport mass_report(const kernel::Simulator& sim, const VehicleHandle& vh)
     Real sprung_forward = 0.0, sprung_left = 0.0;
     r.sprung_mass = r.total_mass;
     for (std::size_t c = 0; c < 4; ++c) {
-        const CornerHandle& corner = vh.corners[c];
+        const VehicleCorner& corner = vh.corners[c];
         const RigidBodyState w = kernel::body_state(data, corner.wheel_body);
         contact_W[c] = wheel_contact(corner.tire->road, w.p_WB, w.q_WB * Vec3::UnitY(), corner.tire->R_free).point;
         r.contact[c] = in_chassis(contact_W[c]);

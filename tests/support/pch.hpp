@@ -57,7 +57,6 @@
 #include "mbd/vehicle/suspension/mcpherson.hpp"
 #include "mbd/vehicle/suspension/multilink.hpp"
 #include "mbd/vehicle/vehicle.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
 #include "mbd/vehicle/drivetrain.hpp"
 
 #include "mbd/analysis/position_kinematics.hpp"

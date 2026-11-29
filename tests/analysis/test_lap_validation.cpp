@@ -4,7 +4,7 @@
 #include <cmath>
 #include <vector>
 
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 #include "mbd/analysis/lap_vehicle.hpp"
 #include "mbd/analysis/lap_speed_profile.hpp"
 #include "mbd/analysis/bicycle_model.hpp"
@@ -96,24 +96,20 @@ TEST_CASE("Lap validation: terminal velocity matches QSS prediction order-of-mag
 
     // Build multibody and run from rest with full throttle
     kernel::System sys;
-    auto vh = build_vehicle(sys, tmpl);
+    auto vh = build_vehicle(sys, tmpl);   // every part
 
     kernel::Simulator sim(sys);
     sim.method = kernel::Integrator::RK4;
-    set_vehicle_equilibrium(sim, vh);
+    vh.connect(sim);
+    vh.place(sim);
     sim.initialize();
 
-    Drivetrain dt(tmpl.drivetrain);
-    dt.initialize(sim, vh);
-    dt.connect(sim, vh);
-    vh.install_aerodynamics(sys);
-
     // Settle longer at idle to ensure drivetrain and chassis are in sync
-    dt.throttle = 0.0;
+    vh.set_throttle(0.0);
     sim.run(0.5, 0.001);
 
     // Use moderate throttle to avoid wheel-spin instabilities at high speed
-    dt.throttle = 0.5;
+    vh.set_throttle(0.5);
     sim.run(8.0, 0.001);
 
     const Real V_actual_end = vx(sim);

@@ -626,7 +626,7 @@ so a pinion may turn many times; its multiplier is the force on joint a.
 steered axle with linkage suspension has a steering rack: a light body
 sliding along the chassis's lateral axis, carrying the tie rods' inner
 points. By default a `JointDriver` drives it to its command
-(`SteeringCommand`): `VehicleHandle::set_steering` holds a travel, which the
+(`SteeringCommand`): `Vehicle::set_steering` holds a travel, which the
 projection after the next step reaches; `steer` gives a function of time,
 whose rate and acceleration enter the equations. With a steering column
 (`SteeringConfig::input`), the rack is geared to a pinion by a

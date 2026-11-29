@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "mbd/vehicle/vehicle.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
 
 namespace mbd {
 
@@ -15,7 +14,9 @@ namespace {
 
 class BrakeTorques final : public ForceElement {
 public:
-    BrakeTorques(const BrakeSystem& b, std::vector<BodyIndex> bodies) : b_(b), bodies_(std::move(bodies)) {}
+    BrakeTorques(const BrakeSystem& b, std::vector<BodyIndex> bodies, std::shared_ptr<const void> keep)
+        : b_(b), bodies_(std::move(bodies)), keep_(std::move(keep))
+    {}
     const char* name() const override { return "brakes"; }
     std::vector<BodyIndex> bodies() const override { return bodies_; }
     void apply(const std::vector<RigidBodyState>& states, std::vector<RigidBodyForces>& forces) const override
@@ -26,6 +27,7 @@ public:
 private:
     const BrakeSystem& b_;
     std::vector<BodyIndex> bodies_;
+    std::shared_ptr<const void> keep_;
 };
 
 Real sign(Real x) { return x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0); }
@@ -143,7 +145,7 @@ void BrakeSystem::end_step(const kernel::Simulator& sim, Real t, kernel::VecRef 
     if (held) sim_->refresh();
 }
 
-void BrakeSystem::connect(kernel::Simulator& sim, const std::array<Corner, 4>& corners)
+void BrakeSystem::connect(kernel::Simulator& sim, const std::array<Corner, 4>& corners, std::shared_ptr<const void> keep)
 {
     const kernel::Model& model = sim.system.model;
     std::vector<BodyIndex> bodies;
@@ -158,8 +160,19 @@ void BrakeSystem::connect(kernel::Simulator& sim, const std::array<Corner, 4>& c
     }
     corners_ = corners;
     sim.attach(*this);
-    sim.system.force_elements.push_back(std::make_shared<BrakeTorques>(*this, std::move(bodies)));
+    sim.system.force_elements.push_back(std::make_shared<BrakeTorques>(*this, std::move(bodies), std::move(keep)));
     sim_ = &sim;
+    start(sim);
+}
+
+void BrakeSystem::start(kernel::Simulator& sim)
+{
+    std::size_t me = 0;
+    while (sim.state_elements()[me] != this) ++me;
+    sim.x.segment(sim.state_offset(me), 4).setZero();
+    pressure_.fill(0.0);
+    locked.fill(false);
+    releasing.fill(false);
     last_time_ = sim.time;
     for (int c = 0; c < 4; ++c) {
         const Real w = spin(sim.states(), c);
@@ -168,18 +181,11 @@ void BrakeSystem::connect(kernel::Simulator& sim, const std::array<Corner, 4>& c
     }
 }
 
-void BrakeSystem::connect(kernel::Simulator& sim, const VehicleHandle& vh)
+void BrakeSystem::connect(kernel::Simulator& sim, const Vehicle& car)
 {
     std::array<Corner, 4> c{};
-    for (std::size_t i = 0; i < 4; ++i) c[i] = {vh.corners[i].tire, vh.corners[i].wheel_body, vh.corners[i].upright_body};
-    connect(sim, c);
-}
-
-void BrakeSystem::connect(kernel::Simulator& sim, const VehicleModel& vm)
-{
-    std::array<Corner, 4> c{};
-    for (std::size_t i = 0; i < 4; ++i) c[i] = {vm.tires[i], vm.wheel_bodies[i], vm.carrier_bodies[i]};
-    connect(sim, c);
+    for (std::size_t i = 0; i < 4; ++i) c[i] = {car.corners[i].tire, car.corners[i].wheel_body, car.corners[i].upright_body};
+    connect(sim, c, car.brakes.get() == this ? std::shared_ptr<const void>(car.brakes) : nullptr);
 }
 
 } // namespace mbd

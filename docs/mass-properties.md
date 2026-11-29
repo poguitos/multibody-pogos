@@ -11,7 +11,7 @@ how it was checked, and what is left out.
 |---|---|
 | The chassis's inputs | `ChassisConfig`'s `mass`, `com`, `inertia`, `lumped_masses` (`mbd/vehicle/vehicle_template.hpp`) |
 | The chassis body from them; the report | `chassis_inertia`, `mass_report`, `MassReport` (`mbd/vehicle/mass_properties.hpp`) |
-| Each corner's unsprung mass | `CornerHandle::unsprung_mass`, set by `build_vehicle` |
+| Each corner's unsprung mass | `VehicleCorner::unsprung_mass`, set by `build_vehicle` |
 | Tests | `tests/vehicle/test_mass_properties.cpp` |
 
 ## The chassis
@@ -51,16 +51,16 @@ t.chassis.lumped_masses = {
     {"fuel", 45.0, mbd::Vec3(-2.25, 0.0, 0.25), mbd::Mat3::Zero()},
 };
 mbd::kernel::System sys;
-mbd::VehicleHandle vh = mbd::build_vehicle(sys, t);
+mbd::Vehicle vh = mbd::build_vehicle(sys, t);
 mbd::kernel::Simulator sim(sys);
-mbd::set_vehicle_equilibrium(sim, vh);
+vh.place(sim);
 std::cout << mbd::mass_report(sim, vh);
 ```
 
 ## The report
 
 `mass_report(sim, vh)` reads the bodies the builder made, in the
-simulator's present state; after `set_vehicle_equilibrium` that is the car
+simulator's present state; after `Vehicle::place` that is the car
 at rest at its design position on its road. It does not read the template,
 so it shows where the builder put each mass.
 
@@ -135,7 +135,7 @@ says.
   axle's mean load, alike on both sides, as a road car's are. A car whose
   centre of mass is off its centre line (a driver on one side) therefore
   rests slightly rolled, not exactly at its design position:
-  `set_vehicle_equilibrium` puts it at the design position, and
+  `Vehicle::place` puts it at the design position, and
   `kernel::static_equilibrium` (`mbd/kernel/statics.hpp`) finds where it
   rests.
 - The design loads the springs are set for are taken with the chassis

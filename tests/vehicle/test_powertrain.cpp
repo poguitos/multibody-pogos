@@ -20,7 +20,7 @@
 #include "mbd/kernel/forces.hpp"
 #include "mbd/kernel/outputs.hpp"
 #include "mbd/vehicle/powertrain.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
@@ -114,11 +114,11 @@ TEST_CASE("Powertrain: anti-squat equals its geometric value when the drive reac
         const CornerRig left = build_corner_rig(sys, t, 2);
         sys.model.gravity = Vec3::Zero();   // after the rig, which sets it
         // The right rear corner on the same chassis, and its own driver.
-        const CornerHandle right =
+        const VehicleCorner right =
             detail::build_linkage_corner(sys, left.chassis_body, t.rear_axle, true, left.chassis_body, "R");
         const std::size_t right_driver = sys.constraints.size();
         sys.constraints.push_back(point_height_driver(right.upright_body, Vec3::Zero(), 2, t.rear_axle.centre(true).z()));
-        const std::array<CornerHandle, 2> rear{left.corners[0], right};
+        const std::array<VehicleCorner, 2> rear{left.corners[0], right};
 
         PowertrainParams p = direct_motor(0.0);
         Powertrain pt(p);
@@ -129,7 +129,7 @@ TEST_CASE("Powertrain: anti-squat equals its geometric value when the drive reac
                               inboard ? left.chassis_body : rear[s].upright_body};
         }
         // The contact force on each rear wheel, R below its centre, forward.
-        for (const CornerHandle& c : rear) {
+        for (const VehicleCorner& c : rear) {
             const BodyIndex w = c.wheel_body;
             sys.force_elements.push_back(std::make_shared<UserForce>(
                 "contact", std::vector<BodyIndex>{w},
@@ -395,9 +395,9 @@ TEST_CASE("Powertrain: a car accelerates from rest through its torque converter"
     // (straight ahead, an open differential, a symmetric car).
     const VehicleTemplate t = VehicleTemplate::SportsCar();
     kernel::System sys;
-    VehicleHandle vh = build_vehicle(sys, t);
+    Vehicle vh = build_vehicle(sys, t, ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
     PowertrainParams p;
     p.engine = EngineMap::from(t.drivetrain.engine);

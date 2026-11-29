@@ -88,7 +88,7 @@ F the spring's force pushing apart, MR its rate of extension (the motion
 ratio), F_z the tyre load, M_x the tyre's overturning moment at rest, m_i
 and z_i each moving part's mass and the height of its centre of mass. The
 spring's free length follows, on a `spring_curve` the one at which the curve
-gives F at the unit's length there. `set_vehicle_equilibrium` then puts every
+gives F at the unit's length there. `Vehicle::place` then puts every
 corner at its design position, the chassis raised and pitched so that each
 wheel centre is at its tyre's loaded radius. A simple corner's top mount is
 above its wheel centre by its spring's length under its load, so that its
@@ -106,7 +106,7 @@ the corner (the lower arm of a double wishbone or McPherson, else the
 upright, trailing arm or axle). Its torsional stiffness and damping are set
 from `k_arb` and `c_arb` (the force at each wheel per unit difference of
 their travels): k_t = k_arb / r^2, r the half's turn per unit of its wheel's
-travel at the design position. Without it, `install_anti_roll_bars` adds
+travel at the design position. Without it, the builder adds
 the bar as a force element, as before.
 
 ## Steering

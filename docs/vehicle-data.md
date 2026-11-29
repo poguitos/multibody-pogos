@@ -21,7 +21,7 @@ wheelbase follows from them), the chassis's centre of mass, the lumped
 masses, the aerodynamic points, the rack's centre.
 
 The design ride height is where the hardpoints describe the car; at rest on
-its tyres (`set_vehicle_equilibrium`) a car stands a few millimetres from
+its tyres (`Vehicle::place`) a car stands a few millimetres from
 it. An axle's `wheel_centre` is its wheel centre whatever its suspension: a
 simple corner's top mount is above it by its spring's length under its load
 (task 8.3; until then a car of simple corners only gave its top mounts).

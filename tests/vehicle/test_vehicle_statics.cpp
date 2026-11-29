@@ -11,7 +11,7 @@
 #include "mbd/kernel/linearization.hpp"
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/kernel/statics.hpp"
-#include "mbd/vehicle/vehicle_template.hpp"
+#include "mbd/vehicle/vehicle.hpp"
 
 using namespace mbd;
 
@@ -30,7 +30,7 @@ VehicleTemplate sedan()
 /// joints since task 7.3) are held by the tyres' slip below V_low, a motion
 /// that decays at about 3000 per second, which RK4 follows below 0.9 ms and
 /// not at 1 ms, where they chatter and the car creeps.
-Real chassis_drift(kernel::Simulator& sim, const VehicleHandle& vh, Real duration)
+Real chassis_drift(kernel::Simulator& sim, const Vehicle& vh, Real duration)
 {
     const int cq = sim.system.model.idx_q[static_cast<std::size_t>(vh.chassis_body)];
     const Vec3 start = sim.q.segment<3>(cq);
@@ -43,10 +43,10 @@ Real chassis_drift(kernel::Simulator& sim, const VehicleHandle& vh, Real duratio
 TEST_CASE("Statics: the double-wishbone sedan settles in under 20 iterations", "[vehicle][statics]")
 {
     kernel::System sys;
-    auto vh = build_vehicle(sys, sedan());
+    auto vh = build_vehicle(sys, sedan(), ModelOptions::rolling_chassis());
     const kernel::Model& model = sys.model;
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
     const VecX q_start = sim.q;
 
@@ -116,17 +116,17 @@ TEST_CASE("Statics: the sedan started 1 cm too high settles to the same equilibr
     // the model, not of a car (journal: static equilibrium; the builders'
     // task 7.x).
     kernel::System sys;
-    auto vh = build_vehicle(sys, sedan());
+    auto vh = build_vehicle(sys, sedan(), ModelOptions::rolling_chassis());
     const kernel::Model& model = sys.model;
     const int cq = model.idx_q[static_cast<std::size_t>(vh.chassis_body)];
 
     kernel::Simulator reference(sys);
-    set_vehicle_equilibrium(reference, vh);
+    vh.place(reference);
     reference.initialize();
     REQUIRE(kernel::static_equilibrium(reference).converged);
 
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.q(cq + 2) += 0.01;   // Z, up
     sim.initialize();
     const kernel::StaticReport r = kernel::static_equilibrium(sim);
@@ -148,9 +148,9 @@ TEST_CASE("Linearisation: the sedan at rest has seven neutral positions and no u
     // stable equilibrium are passive: no eigenvalue may have a positive real
     // part beyond the differences' error (relative 1e-6 of the largest).
     kernel::System sys;
-    auto vh = build_vehicle(sys, sedan());
+    auto vh = build_vehicle(sys, sedan(), ModelOptions::rolling_chassis());
     kernel::Simulator sim(sys);
-    set_vehicle_equilibrium(sim, vh);
+    vh.place(sim);
     sim.initialize();
     REQUIRE(kernel::static_equilibrium(sim).converged);
 

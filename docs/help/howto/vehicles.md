@@ -11,6 +11,16 @@ leaves out: [suspensions and steering](../../suspensions.md),
 [brakes](../../brakes.md), [aerodynamics](../../aerodynamics.md),
 [mass properties](../../mass-properties.md).
 
+`build_vehicle(sys, specification, options)` makes the whole car in a System:
+its chassis, suspension, tyres, steering, anti-roll bars, aerodynamics, drive
+and brakes. The options say how finely to model it, or what to leave out
+(`ModelOptions`); without them everything the specification has is there. It
+gives a `Vehicle`: its parts by name, and what a driver does to it
+(`set_throttle`, `set_brake`, `set_steering`). `connect` attaches its drive
+and its brakes to a simulator, `place` puts it at rest, `set_speed` sets it
+rolling. A car can come from a file too (`io::load_vehicle`,
+[vehicle files](../../vehicle-files.md)).
+
 The examples use `using namespace mbd; using namespace mbd::kernel;`. The
 vehicle layer's axes are ISO 8855's: X forward, Y left, Z up, a positive
 steer a left turn ([conventions](../../conventions.md)).
@@ -27,9 +37,10 @@ car (double wishbones) carries a 75 kg driver beside its centre line:
 VehicleTemplate t = VehicleTemplate::SportsCar();
 t.chassis.lumped_masses = {{"driver", 75.0, Vec3(-1.55, 0.37, 0.45), Mat3::Zero()}};   // in the vehicle frame
 System sys;
-VehicleHandle car = build_vehicle(sys, t);
+Vehicle car = build_vehicle(sys, t);
 Simulator sim(sys);
-set_vehicle_equilibrium(sim, car);   // at rest at its design position, on a level road
+car.connect(sim);   // its drive and its brakes, which have states or act at each step's end
+car.place(sim);     // at rest at its design position, on a level road
 sim.initialize();
 const MassReport report = mass_report(sim, car);
 std::cout << report;   // mass, centre of mass and its height, inertia, sprung and unsprung per corner
@@ -93,14 +104,23 @@ it by the system's response time, and the pressure into a torque by each
 axle's gain; it locks a wheel that stops and holds it, and an anti-lock
 controller can release one that slides ([brakes](../../brakes.md)). The
 example's car is the sedan on linear tyres, from 20 m/s, its wheels
-rolling (`roll_wheels`); `speed` is the chassis's velocity along its X:
+rolling:
 
 <!-- example: vehicle-brakes -->
 ```cpp
-BrakeSystem brakes(BrakeSystemParams{});   // 1.9e-4 and 0.9e-4 N m/Pa, 12 MPa at full pedal
-brakes.connect(sim, car);
-brakes.pedal = 0.5;
-while (speed(sim, car) > 0.01) sim.step(5e-4);
+t.brake_system = BrakeSystemParams{};   // 1.9e-4 and 0.9e-4 N m/Pa, 12 MPa at full pedal
+ModelOptions options = ModelOptions::rolling_chassis();
+options.brakes = BrakeModel::System;    // the brakes alone: no drive, no aerodynamics
+System sys;
+Vehicle car = build_vehicle(sys, t, options);
+for (VehicleCorner& c : car.corners) c.tire->lag = false;   // the slips at once, for the hand calculation
+Simulator sim(sys);
+car.connect(sim);
+car.place(sim);
+car.set_speed(sim, 20.0);               // its wheels rolling
+sim.initialize();
+car.set_brake(0.5);
+while (car.speed(sim) > 0.01) sim.step(5e-4);
 ```
 
 It stops in 31.62 m. By hand: the deceleration rises as the pressure
@@ -110,8 +130,8 @@ it twice; the two agree within 3e-3.
 
 ## Give the car a powertrain
 
-`Powertrain` replaces the template's simple drivetrain with an engine (or a
-motor) of its own speed, a torque converter or a clutch, a gearbox,
+A car whose specification has a `powertrain` is built with it in place of
+the simple drivetrain: an engine (or a motor) of its own speed, a torque converter or a clutch, a gearbox,
 differentials and compliant half-shafts ([powertrain](../../powertrain.md)).
 Here a motor of 100 N m drives the plain sedan's rear wheels through a
 ratio of 8:
@@ -124,9 +144,16 @@ p.engine = EngineMap::motor(100.0, 1e6, 1e6, 0.02);   // 100 N m at any speed he
 p.gear_ratios = {1.0};
 p.final_drive = 8.0;
 p.automatic = false;
-Powertrain powertrain(p);   // rear-wheel drive, an open differential, compliant half-shafts
-powertrain.connect(sim, car);
-powertrain.throttle = 1.0;
+t.powertrain = p;   // rear-wheel drive, an open differential, compliant half-shafts
+ModelOptions options = ModelOptions::rolling_chassis();
+options.drive = DriveModel::Powertrain;
+System sys;
+Vehicle car = build_vehicle(sys, t, options);
+Simulator sim(sys);
+car.connect(sim);
+car.place(sim);
+sim.initialize();
+car.set_throttle(1.0);
 sim.run(2.5, 5e-4);
 ```
 
@@ -134,10 +161,9 @@ The car accelerates at the axle's 0.92 x 8 x 100 N m over the wheels'
 radius, divided by the car's mass and the rotating parts' inertia brought to
 the road: the motor and the gearbox's input, 0.07 kg m^2 turning 8 times
 faster than the wheels, weigh as 0.07 x 8^2 / R^2 = 46 kg more car. That is
-1.3923 m/s^2; the car gives 1.3921 between 2.5 and 3 s. To use
-the brakes with it, give them the drive's torque, so that a wheel held
-against the motor is released only when the motor overcomes the brake:
-`brakes.drive_torque = [&](int c) { return powertrain.shaft_torque[c]; };`.
+1.3923 m/s^2; the car gives 1.3921 between 2.5 and 3 s. A car built with
+brakes too gives them its drive's torque, so that a wheel held against the
+motor is released only when the motor overcomes the brake.
 
 ## Give the car aerodynamics from a map
 
@@ -160,12 +186,12 @@ mirrored(5) = -yawed(5);
 map->values = {mirrored, straight, yawed};
 t.chassis.aero_map = map;
 System sys;
-VehicleHandle car = build_vehicle(sys, t);
-AerodynamicForce* aero = car.install_aerodynamics(sys);
+Vehicle car = build_vehicle(sys, t);
+AerodynamicForce* aero = car.aerodynamics;
 ```
 
 A drag area is a negative A_x, a downforce area a negative A_z. At 30 m/s
 with the air 0.1 rad from the left, halfway between two nodes, the force is
 q = 1.225 x 30^2 / 2 = 551 Pa times the mean of their A's. Wind is a
 function of position, `aero->params.wind`; ride heights are measured above
-the car's road when `aero->params.road` is set.
+the car's road (`car.set_road`).
