@@ -120,3 +120,4 @@ work began, `YYYY-MM-DD_short-title.md`.
 | 29 Nov 2026 | [Phase 8: vehicle files](2026-11-29_phase-8-vehicle-files.md) | 8.2, D76 | see git log | At the time |
 | 29 Nov 2026 | [Phase 8: the builder, part 1](2026-11-29_phase-8-builder-placement.md) | 8.3 (part 1), D77 | see git log | At the time |
 | 29 Nov 2026 | [Phase 8: the builder, part 2](2026-11-29_phase-8-builder-vehicle.md) | 8.3 (part 2), D78, F16 | see git log | At the time |
+| 29 Nov 2026 | [Phase 8: the builder, part 3](2026-11-29_phase-8-builder-fidelity.md) | 8.3 (part 3), D79 | see git log | At the time |

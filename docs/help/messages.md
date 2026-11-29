@@ -1189,7 +1189,10 @@ c_damper) only; a spring or damper curve, stops or a top mount need a linkage`
 ### MBD-V012
 
 `build_vehicle: the options ask for a powertrain, which the specification does
-not have` (or a brake system) / `build_vehicle: the <front, rear> axle's
+not have` (or a brake system) / `simplified: the <front, rear> axle is a solid
+axle, whose wheels cannot be modelled as simple corners that move apart` /
+`simplified: the <front, rear> suspension's wheel rate is not positive` (or its
+unsprung mass is below its wheels') / `build_vehicle: the <front, rear> axle's
 anti-roll bar (k_arb) would act between a solid axle and itself; give it drop
 links (arb_links)` / `Vehicle::connect: the vehicle is connected to this
 simulator already` / `Vehicle::connect: the vehicle is connected to another
@@ -1200,7 +1203,10 @@ brakes`
 - **Means:** a car was asked for a part it does not have (`ModelOptions`, task
   8.3), or connected twice: its drive and brakes belong to one simulator. An
   anti-roll bar without drop links acts between the two uprights, and a
-  solid axle has one, so the bar would do nothing.
+  solid axle has one, so the bar would do nothing. `SuspensionModel::Simple`
+  asks for simple corners that have a linkage's wheel rate and unsprung mass,
+  which a solid axle's wheels, a wheel rate that falls with the travel, or an
+  unsprung mass below the wheel's do not allow.
 - **What to do:** give the specification what the options ask for
   (`VehicleTemplate::powertrain`, `brake_system`), or choose other options;
   connect once, after making the simulator; give a solid axle's bar drop

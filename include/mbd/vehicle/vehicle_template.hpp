@@ -88,8 +88,11 @@ struct DwbHardpoints {
     Vec3 rocker_pivot{0.0, 0.35, 0.48};
     Vec3 rocker_axis{Vec3::UnitX()};   ///< A direction
     Vec3 rocker_pushrod{0.0, 0.40, 0.51};
-    Vec3 rocker_spring{0.0, 0.32, 0.55};
-    Vec3 pushrod_spring_chassis{0.0, 0.02, 0.55};
+    // (The rocker's spring point outside its pivot, so that its lever on the
+    // spring grows as the wheel rises; until task 8.3 it was inside, at 0.32,
+    // and the falling lever outweighed the spring: a negative wheel rate.)
+    Vec3 rocker_spring{0.0, 0.38, 0.55};
+    Vec3 pushrod_spring_chassis{0.0, 0.08, 0.55};
 
     DwbHardpoints translated(const Vec3& d) const;
     DwbHardpoints mirrored() const;
@@ -253,10 +256,13 @@ struct AxleConfig {
     AntiRollBarLinks arb_links;
 
     /// The wheel's mass [kg], a uniform disc of the tyre's free radius
-    /// (wheel_inertia), on its spin joint. On a simple corner it is all the
-    /// unsprung mass (the slider carrying it has none); a linkage corner adds
-    /// its upright and arms.
+    /// (wheel_inertia), on its spin joint. On a simple corner it and
+    /// carrier_mass are the unsprung mass; a linkage corner adds its upright
+    /// and arms.
     Real wheel_mass{40.0};
+    /// A simple corner's carrier [kg], at the wheel centre: the unsprung mass
+    /// that does not spin (task 8.3).
+    Real carrier_mass{0.0};
 
     /// The axle's tyres (task 7.4): their Magic Formula, and their free
     /// radius, vertical stiffness and damping (UNLOADED_RADIUS,

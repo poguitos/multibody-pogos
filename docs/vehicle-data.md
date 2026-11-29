@@ -84,6 +84,41 @@ const mbd::ParameterSet wet{"wet", {{"front_axle.k_spring", 32000.0}, {"front_ax
 mbd::VehicleTemplate car = mbd::with_parameter_sets(mbd::VehicleTemplate::SportsCar(), {circuit, wet});
 ```
 
+## Simpler models of a car
+
+A specification describes the car; `ModelOptions` say how finely
+`build_vehicle` models it (task 8.3, D77 to D79). One car serves analysis and
+real time:
+
+```cpp
+mbd::ModelOptions fast;
+fast.suspension = {mbd::SuspensionModel::Simple, mbd::SuspensionModel::Simple};   // front, rear
+fast.tyres = {mbd::TyreFidelity::Linear, mbd::TyreFidelity::Linear};
+fast.drive = mbd::DriveModel::Simple;
+fast.brakes = mbd::BrakeModel::Simple;
+mbd::Vehicle car = mbd::build_vehicle(sys, spec, fast);
+```
+
+The simpler suspension and tyres are derived from the full ones by
+`simplified(spec, options)` (`mbd/vehicle/vehicle.hpp` says what each keeps
+and loses), a function from one specification to another, so that the
+simpler car can also be looked at, or saved as a file of its own.
+
+- **Simple corners** keep the linkage's wheel rate at the design position (the
+  change of the motion ratio and the parts' weight count, not only k MR^2),
+  its damping, its unsprung mass and its anti-roll stiffness; the rest of the
+  parts' mass goes to the chassis, so that the car's mass, centre of mass and
+  inertia are the full car's. They lose camber and toe change, the roll
+  centre, anti-dive, the stops and everything away from the design position.
+- **A linear tyre** keeps the slip stiffnesses, relaxation lengths, trail and
+  rolling resistance at the axle's load at rest.
+
+Checked (`tests/vehicle/test_simplified.cpp`): the masses and the inertia
+tensor against the full car's roll-up (1e-12 of them); every linkage's wheel
+rate against its corner's energy, from positions alone (4e-8); a car without
+bump steer settles under a load as the full car does (2.9e-5); cars with it
+within 1.3 %, the moment of their contacts' moving fore and aft.
+
 ## Adjustments: shims
 
 Shims are given as the hardware sets them (D51): each axle's

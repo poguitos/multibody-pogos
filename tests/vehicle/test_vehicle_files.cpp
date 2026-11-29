@@ -500,7 +500,7 @@ TEST_CASE("Vehicle files: what a car needs and its file does not give is refused
         "units", "chassis.lumped_masses", "chassis.lumped_masses.inertia", "chassis.lumped_masses.inertia.xx",
         "chassis.lumped_masses.inertia.yy", "chassis.lumped_masses.inertia.zz", "chassis.lumped_masses.inertia.xy",
         "chassis.lumped_masses.inertia.xz", "chassis.lumped_masses.inertia.yz", "chassis.aero_dClA_dh", "axle.k_arb",
-        "axle.c_arb", "axle.arb_links", "axle.arb_links.enabled", "axle.top_mount_stiffness", "axle.shims",
+        "axle.c_arb", "axle.carrier_mass", "axle.arb_links", "axle.arb_links.enabled", "axle.top_mount_stiffness", "axle.shims",
         "axle.shims.camber", "axle.shims.toe", "axle.shims.pushrod", "axle.shims.side", "axle.shims.side.design",
         "axle.shims.side.setup", "powertrain", "brake_system", "powertrain.engine.max_power",
         "powertrain.centre_viscous", "powertrain.lsd_viscous", "powertrain.lsd_preload", "powertrain.lsd_ramp",

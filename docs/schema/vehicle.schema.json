@@ -178,6 +178,7 @@
           }
         },
         "wheel_mass": {"type": "number", "exclusiveMinimum": 0, "description": "[kg]"},
+        "carrier_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "dwb": {
           "type": "object",
           "additionalProperties": false,
@@ -894,6 +895,7 @@
           }
         },
         "wheel_mass": {"type": "number", "exclusiveMinimum": 0, "description": "[kg]"},
+        "carrier_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
         "dwb": {
           "type": "object",
           "additionalProperties": false,

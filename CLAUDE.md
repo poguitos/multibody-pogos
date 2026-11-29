@@ -107,8 +107,9 @@ written again); part 2 is done (D78: `Vehicle`, `ModelOptions` and
 `build_vehicle` in `mbd/vehicle/vehicle.hpp`, `VehicleModel`, `VehicleHandle`
 and `VehicleParams` removed; a test's car without drive, brakes and
 aerodynamics is `ModelOptions::rolling_chassis()`, the tests' simple car
-`tests/support/simple_car.hpp`); part 3, the suspension's and tyres'
-fidelity, is next. Conda environments for the project pin
+`tests/support/simple_car.hpp`); part 3 is done (D79: `simplified`, simple
+corners and linear tyres derived from the full ones). Task 8.4, the setup
+procedure, is next. Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

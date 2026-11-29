@@ -27,6 +27,7 @@
     "c_arb": 0.0,
     "arb_links": {"enabled": false, "arm_mass": 1.0},
     "wheel_mass": 35.0,
+    "carrier_mass": 0.0,
     "dwb": {
       "lca_pivot": [0.0, 0.38, 0.25],
       "lca_outer": [0.0, 0.7, 0.2],
@@ -41,8 +42,8 @@
       "rocker_pivot": [0.0, 0.32999999999999996, 0.48],
       "rocker_axis": [1.0, 0.0, 0.0],
       "rocker_pushrod": [0.0, 0.38, 0.51],
-      "rocker_spring": [0.0, 0.3, 0.55],
-      "pushrod_spring_chassis": [0.0, -1.734723475976807e-17, 0.55]
+      "rocker_spring": [0.0, 0.36, 0.55],
+      "pushrod_spring_chassis": [0.0, 0.059999999999999984, 0.55]
     },
     "arm_mass": 5.0,
     "upright_mass": 15.0,
@@ -191,6 +192,7 @@
     "c_arb": 0.0,
     "arb_links": {"enabled": false, "arm_mass": 1.0},
     "wheel_mass": 35.0,
+    "carrier_mass": 0.0,
     "dwb": {
       "lca_pivot": [-2.7, 0.38, 0.25],
       "lca_outer": [-2.7, 0.7, 0.2],
@@ -205,8 +207,8 @@
       "rocker_pivot": [-2.7, 0.32999999999999996, 0.48],
       "rocker_axis": [1.0, 0.0, 0.0],
       "rocker_pushrod": [-2.7, 0.38, 0.51],
-      "rocker_spring": [-2.7, 0.3, 0.55],
-      "pushrod_spring_chassis": [-2.7, -1.734723475976807e-17, 0.55]
+      "rocker_spring": [-2.7, 0.36, 0.55],
+      "pushrod_spring_chassis": [-2.7, 0.059999999999999984, 0.55]
     },
     "arm_mass": 5.0,
     "upright_mass": 15.0,

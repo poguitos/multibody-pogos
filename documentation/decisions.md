@@ -89,6 +89,7 @@ and the journal entry of the work refers to them by number
 | D76 | Vehicle files: JSON keyed by the parameters' paths, the reader, writer and schema from the one list of fields; unknown keys, missing data and values without effect refused by name; curves and maps as CSV tables with units; a spring curve, and a powertrain and brake system as a car's data | 29 Nov 2026 | In force, task 8.2 |
 | D77 | Task 8.3's shape, by the author's three answers: a Vehicle that owns its parts in the caller's System; fidelity as build options with derived models; one placement for every car, the axle's point the wheel centre | 29 Nov 2026 | In force, task 8.3 (part 1: the placement) |
 | D78 | The Vehicle: one handle that owns its drive and brakes, connected in one call, placed again exactly; VehicleModel, VehicleHandle and VehicleParams removed; what a model has chosen by ModelOptions | 29 Nov 2026 | In force, task 8.3 (part 2) |
+| D79 | Fidelity of suspension and tyres: a function from one specification to a simpler one; simple corners with the linkage's wheel rate by virtual work and the car's mass properties kept; a linear tyre about the axle's load | 29 Nov 2026 | In force, task 8.3 (part 3) |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -3956,3 +3957,47 @@ and the journal entry of the work refers to them by number
     distances by the lever rule, each axle's tyre its own.
 - **Record.** Journal: Phase 8, the builder, part 2; `docs/help/howto/vehicles.md`,
   `tests/vehicle/test_vehicle_handle.cpp`.
+
+## D79. Fidelity of suspension and tyres: a function from one specification to a simpler one; simple corners with the linkage's wheel rate by virtual work and the car's mass properties kept; a linear tyre about the axle's load
+
+- **Context.** Part 3 of task 8.3: fidelity as build options, the simpler
+  models derived from the full data (the author's answer, D77).
+- **Decision.**
+  - **`simplified(spec, options)`** gives the simpler car's specification,
+    which `build_vehicle` then builds as it would any other. The builder has
+    one path, and the simpler car can be looked at, changed, or saved.
+  - **The wheel rate is the slope of the tyre's load** against the contact's
+    rise, by the virtual-work equation that sets the springs (D67), at wheel
+    travels about the design position: the change of the motion ratio under
+    the spring's force and the parts' weight are in it. k MR^2 alone is off by
+    2 % on a trailing arm, and by more than its whole value on a rocker.
+  - **The masses.** The unsprung mass (D72) stays at the wheel: the wheel as
+    it was, the rest a point mass on the carrier (`carrier_mass`, new). What
+    the simple car then lacks of the full car's mass, first and second moments
+    at the design position goes into its chassis, so that its mass, its
+    centre of mass, its inertia tensor and its tyres' loads are the full car's.
+  - **The linear tyre** has the stiffnesses, relaxation lengths, trail and
+    rolling resistance of the axle's tyre at the axle's load at rest.
+  - Refused (MBD-V012): a solid axle (its wheels do not move apart), a wheel
+    rate that is not positive, an unsprung mass below the wheel's.
+- **Alternatives.**
+  - A second data set for real time, given by hand: what the author decided
+    against (D77).
+  - Curves of wheel force and of camber and toe over travel, in place of
+    constants (a "conceptual suspension"): nearer to the linkage over its
+    travel, and a model of its own with its own checks; better placed with
+    the real-time phase, if it is needed.
+  - Deriving the simple corner inside the builder: no specification to look at.
+- **Consequences.**
+  - Every linkage's wheel rate equals its corner's energy's second derivative,
+    from positions alone, within 3.7e-8; the car's mass, centre of mass and
+    inertia are the full car's to rounding.
+  - The check found that the **example pushrod corner had a negative wheel
+    rate** (-1.6 kN/m): its rocker's falling lever took 18.9 kN/m from a spring
+    that gave 17.3 kN/m at the wheel. Its spring did not hold it; the tyres'
+    sideways forces did (their carcasses at rest, bump steer when rolling),
+    and without them it drifted away at 0.46 per second. The example's rocker
+    has another spring point now. A warning for such a corner belongs to task
+    8.5.
+- **Record.** Journal: Phase 8, the builder, part 3; `docs/vehicle-data.md`,
+  `tests/vehicle/test_simplified.cpp`.

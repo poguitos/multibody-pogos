@@ -158,9 +158,23 @@ enum class BrakeModel {
     System        ///< The brake system with line pressures; MBD-V012 if the specification has none
 };
 
+/// How an axle's suspension is modelled.
+enum class SuspensionModel {
+    AsGiven,
+    Simple   ///< A simple corner on each side, derived from the linkage (simplified)
+};
+
+/// How an axle's tyres are modelled.
+enum class TyreFidelity {
+    AsGiven,
+    Linear   ///< The linear tyre with saturation, derived from the axle's tyre (simplified)
+};
+
 /// How build_vehicle models a specification: the car is the specification's,
 /// the model's fidelity is chosen here, subsystem by subsystem.
 struct ModelOptions {
+    std::array<SuspensionModel, 2> suspension{{SuspensionModel::AsGiven, SuspensionModel::AsGiven}};  ///< Front, rear
+    std::array<TyreFidelity, 2> tyres{{TyreFidelity::AsGiven, TyreFidelity::AsGiven}};                ///< Front, rear
     DriveModel drive{DriveModel::AsGiven};
     BrakeModel brakes{BrakeModel::AsGiven};
     bool aerodynamics{true};     ///< The aerodynamic forces (none if the car has no map and no areas)
@@ -177,6 +191,34 @@ struct ModelOptions {
         return o;
     }
 };
+
+/// The specification of the simpler car that `options` ask for (their
+/// suspension and tyres; the others are the builder's), derived from the full
+/// one: what build_vehicle builds. With both as given, `spec` itself.
+///
+/// A **simple suspension** has, at the design position, the linkage's
+///   - wheel rate: the tyre load's change per rise of the contact, by virtual
+///     work at wheel travels about the design position, so that the change
+///     of the motion ratio and the parts' weight count with the spring;
+///   - wheel damping: the damper's slope at rest times the motion ratio
+///     squared (a top mount is left out);
+///   - unsprung mass, its wheel spinning as before, the rest on the carrier;
+///   - anti-roll stiffness (k_arb, whether on drop links or not);
+/// and the parts' other mass on the chassis, so that the car's mass, its
+/// centre of mass and its inertia at the design position are the full car's.
+/// What a simple corner cannot have is gone: camber and toe change, scrub,
+/// the roll centre and anti-dive of the linkage (its wheels move straight
+/// down in the chassis), the stops, the curves away from the design position,
+/// the compliance of rack and column (the tyres steer by Ackermann's angles).
+/// MBD-V012 for a solid axle, whose wheels do not move apart.
+///
+/// A **linear tyre** has, at the axle's load at rest, the tyre's slip
+/// stiffnesses, relaxation lengths, pneumatic trail at small slip and rolling
+/// resistance (at 16.7 m/s), and the geometric mean of its two peak
+/// frictions; its radius, vertical stiffness and damping are the tyre's. What
+/// it leaves out: load sensitivity, camber, combined slip but for the
+/// friction circle, the overturning moment, the shifts at zero slip.
+VehicleTemplate simplified(const VehicleTemplate& spec, const ModelOptions& options);
 
 // ============================================================================
 // The vehicle (task 8.3, D77)
@@ -199,7 +241,7 @@ enum class Corner { FL = 0, FR = 1, RL = 2, RR = 3 };
 ///     car.set_throttle(0.3);
 ///     sim.run(5.0, 1e-3);
 struct Vehicle {
-    VehicleTemplate spec;        ///< What the car was built from
+    VehicleTemplate spec;        ///< What the car was built from: the specification given, simplified as asked
     ModelOptions options;        ///< How it was modelled
 
     BodyIndex chassis_body{1};
@@ -408,7 +450,9 @@ struct CornerMotion {
 /// the velocities of build_corner_rig's mechanism (Kinematics). Throws
 /// MBD-V003 when the mechanism does not solve or its spring unit does not
 /// move with the wheel.
-CornerMotion corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius);
+/// With `travel` [m], at that rise of the wheel centre from its design
+/// position.
+CornerMotion corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel = 0.0);
 
 /// The force (pushing apart, [N]) each spring unit must carry for the
 /// corner to rest at its design position with each tyre carrying

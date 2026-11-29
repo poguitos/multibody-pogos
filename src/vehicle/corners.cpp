@@ -23,7 +23,7 @@ Real axle_mass_of(const AxleConfig& ax)
 {
     Real m = 2.0 * ax.wheel_mass;
     switch (ax.suspension_type) {
-        case SuspensionType::Simple: return m;
+        case SuspensionType::Simple: return m + 2.0 * ax.carrier_mass;
         case SuspensionType::DoubleWishbone:
             m += 2.0 * (2.0 * ax.arm_mass + ax.upright_mass);
             if (ax.spring_layout == SpringLayout::Pushrod) m += 2.0 * ax.rocker_mass;
@@ -486,13 +486,18 @@ CornerRig build_corner_rig(kernel::System& sys, const VehicleTemplate& tmpl, int
     return rig;
 }
 
-detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius)
+detail::CornerMotion detail::corner_motion(const VehicleTemplate& tmpl, int axle, Real loaded_radius, Real travel)
 {
     kernel::System sys;
     const CornerRig rig = build_corner_rig(sys, tmpl, axle == 0 ? 0 : 2);
     Kinematics k(sys);
     MBD_THROW_IF(!k.solve(50, 1e-12),
                  "MBD-V003: corner_motion: the corner's mechanism does not close at its design position");
+    if (travel != 0.0) {
+        k.t = travel;
+        MBD_THROW_IF(!k.solve(50, 1e-12), "MBD-V003: corner_motion: the corner's mechanism does not close at a wheel "
+                                          "travel of " + std::to_string(travel) + " m");
+    }
     const VecX v = k.velocities();
     kernel::Data data(sys.model);
     kernel::forward_kinematics(sys.model, data, k.q, v);

@@ -377,7 +377,11 @@ model, parts 1 and 2. D74, D75.* Vehicle files: one list of names for the
 reader, the writer, the schema and the paths; why a forgotten value is as
 dangerous as a misspelt one; units converted where measured data enters; a
 property tested on every key of a file instead of on examples. *J: Phase 8,
-vehicle files. D76.*
+vehicle files. D76.* The builder: a reference retired by reproducing it bit
+for bit with the new code first; who owns a part that a force element points
+to, and restarting as a test of knowing one's own state; the wheel rate as
+the slope of a load, and a corner that its spring did not hold in a car
+that stood on its tyres. *J: Phase 8, the builder, parts 1 to 3. D77, D78, D79.*
 
 Already marked for vehicle analyses (9): the virtual kingpin, the steering
 axis of a five-link as the screw axis of a motion, decided by what is held,

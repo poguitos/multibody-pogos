@@ -221,15 +221,16 @@ VehicleCorner detail::build_simple_corner(
 
     // Prismatic joint: chassis → slider, axis = chassis -Z (downward): Rx(pi)
     // maps the joint's Z to -Z, so a positive coordinate moves the wheel down.
-    // The slider is massless: the unsprung mass is the wheel's.
+    // The slider carries the unsprung mass that does not spin, a point mass
+    // at the wheel centre (none by default: the wheel's is all there is).
     const Mat3 R_susp = Eigen::AngleAxisd(pi, Vec3::UnitX()).toRotationMatrix();
     ch.upright_body = sys.model.add_body(
         chassis_body, std::make_shared<kernel::PrismaticJointModel>(),
         Transform3(R_susp, mount_pos_chassis), Transform3::FromRotation(R_susp),
-        RigidBodyInertia{}, name + "_carrier");
+        RigidBodyInertia(axle.carrier_mass, Vec3::Zero(), Mat3::Zero()), name + "_carrier");
     ch.wheel_body = add_wheel(sys.model, ch.upright_body, Vec3::Zero(), axle.wheel_mass,
                               axle.tyre_body().free_radius, name);
-    ch.unsprung_mass = axle.wheel_mass;
+    ch.unsprung_mass = axle.wheel_mass + axle.carrier_mass;
 
     // Spring-damper
     sys.force_elements.push_back(std::make_shared<LinearSpringDamper>(
@@ -364,11 +365,12 @@ Real detail::calibrate_rack(const VehicleTemplate& tmpl, const AxleConfig& ax, b
     return std::abs(dtoe) > 1e-6 ? rack_step / dtoe : Real(0.0);
 }
 
-Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& tmpl, const ModelOptions& options)
+Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& given, const ModelOptions& options)
 {
     Vehicle vh;
-    vh.spec = tmpl;
+    vh.spec = simplified(given, options);
     vh.options = options;
+    const VehicleTemplate& tmpl = vh.spec;
     sys.model.gravity = iso_gravity();
 
     // Shims change link lengths through the assembly (task 8.4): not yet.
@@ -463,7 +465,7 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& tmpl, const Mo
     // whole weight shared between the axles' wheel centres by the lever rule
     // (detail::lever_share, as mass_report shares the sprung mass), half of
     // each axle's to each wheel. The simple corners are not made yet: their
-    // wheels (all their mass, the slider having none) are at their axle's X.
+    // wheels and carriers are at their axle's X.
     {
         kernel::Data data(sys.model);
         kernel::forward_kinematics(sys.model, data, sys.model.neutral_configuration());
@@ -478,21 +480,22 @@ Vehicle build_vehicle(kernel::System& sys, const VehicleTemplate& tmpl, const Mo
         for (int a = 0; a < 2; ++a) {
             const AxleConfig& ax = *axles[static_cast<std::size_t>(a)];
             if (ax.suspension_type != SuspensionType::Simple) continue;
-            mass += 2.0 * ax.wheel_mass;
-            moment += 2.0 * ax.wheel_mass * (a == 0 ? x_f : x_r);
+            mass += 2.0 * (ax.wheel_mass + ax.carrier_mass);
+            moment += 2.0 * (ax.wheel_mass + ax.carrier_mass) * (a == 0 ? x_f : x_r);
         }
         const Real front = 0.5 * g_accel * detail::lever_share(mass, moment / mass, x_f, x_r);
         vh.design_tyre_load = {{front, 0.5 * g_accel * mass - front}};
     }
 
     // --- The simple corners: each mount above its wheel centre by its
-    // spring's length under its load less its wheel's weight, so that at the
+    // spring's length under its load less its unsprung weight, so that at the
     // design position its wheel centre is at its axle's point.
     for (int c = 0; c < 4; ++c) {
         const auto& cd = corner_defs[static_cast<std::size_t>(c)];
         const AxleConfig& ax = cd.axle;
         if (ax.suspension_type != SuspensionType::Simple) continue;
-        const Real force = vh.design_tyre_load[static_cast<std::size_t>(c / 2)] - ax.wheel_mass * g_accel;
+        const Real force = vh.design_tyre_load[static_cast<std::size_t>(c / 2)]
+                         - (ax.wheel_mass + ax.carrier_mass) * g_accel;
         const Real length = ax.spring_rest_length - force / ax.k_spring;
         vh.corners[c] = detail::build_simple_corner(sys, vh.chassis_body, cd.wheel_centre + Vec3(0.0, 0.0, length),
                                                     ax, cd.name);

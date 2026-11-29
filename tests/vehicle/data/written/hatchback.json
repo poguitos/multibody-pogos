@@ -27,6 +27,7 @@
     "c_arb": 0.0,
     "arb_links": {"enabled": false, "arm_mass": 1.0},
     "wheel_mass": 40.0,
+    "carrier_mass": 0.0,
     "mcpherson": {
       "lca_pivot": [0.0, 0.36, 0.25],
       "lca_outer": [0.0, 0.6599999999999999, 0.2],
@@ -183,6 +184,7 @@
     "c_arb": 0.0,
     "arb_links": {"enabled": false, "arm_mass": 1.0},
     "wheel_mass": 40.0,
+    "carrier_mass": 0.0,
     "arm_mass": 5.0,
     "upright_mass": 15.0,
     "axle_mass": 60.0,

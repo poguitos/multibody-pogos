@@ -338,6 +338,7 @@ void add_axle(Lister& f, const std::string& a, AxleConfig& ax)
     }
     f.number(a + ".arb_links.arm_mass", ax.arb_links.arm_mass, "kg", Range::NotNegative).needed = bar;
     always(f.number(a + ".wheel_mass", ax.wheel_mass, "kg", Range::Positive));
+    f.number(a + ".carrier_mass", ax.carrier_mass, "kg", Range::NotNegative);
     f.table(a + ".dwb", ax.dwb, dwb_members(), dwb, ax);
     f.right_table(a + ".dwb_right", ax.dwb_right, ax.dwb, dwb_members());
     f.table(a + ".mcpherson", ax.mcpherson, mcpherson_members(), strut, ax);
