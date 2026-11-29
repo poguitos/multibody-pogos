@@ -170,7 +170,8 @@ C++ default:
 |---|---|
 | `JointCoordinateForce` | `body`, `params`: `reference`, `spring`, `preload`, `damper`, `friction`, `friction_velocity`, `lower_limit`, `upper_limit`, `limit_stiffness`, `limit_damping` (the limits `"-inf"` and `"inf"` by default) |
 
-## What comes later
+## Vehicles
 
-Phase 8 (task 8.2) extends the format to the vehicle, with curve files and
-a schema; this version is the kernel's model, as Python and C++ build it.
+A model file is the kernel's model, as Python and C++ build it. A car is
+described, by its parameters, in a vehicle file (`docs/vehicle-files.md`, task
+8.2).

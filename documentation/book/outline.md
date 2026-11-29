@@ -373,7 +373,11 @@ in one frame, the right side as a mirror that includes directions; why an
 integrator's error follows a free body's coordinates, and the translation
 that proved a moved frame changed no car; a car's parameters as paths that
 files, overlays, tests and optimisers share. *J: Phase 8, the vehicle data
-model, parts 1 and 2. D74, D75.*
+model, parts 1 and 2. D74, D75.* Vehicle files: one list of names for the
+reader, the writer, the schema and the paths; why a forgotten value is as
+dangerous as a misspelt one; units converted where measured data enters; a
+property tested on every key of a file instead of on examples. *J: Phase 8,
+vehicle files. D76.*
 
 Already marked for vehicle analyses (9): the virtual kingpin, the steering
 axis of a five-link as the screw axis of a motion, decided by what is held,

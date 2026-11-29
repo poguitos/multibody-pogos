@@ -16,8 +16,8 @@
 // box's inertia. Writing it gives it, starting from that value, so that a
 // right table written at one point keeps the mirror image at the others.
 //
-// Not by path (task 8.2's files will hold them): the tyre's Magic Formula
-// coefficients, curves (damper, stops), the aerodynamic map, a tyre model.
+// Not by path: the tyre's parameters, curves (spring, damper, stops, engine),
+// the aerodynamic map. Vehicle files hold them (mbd/io/vehicle_file.hpp).
 
 #include <string>
 #include <utility>
@@ -34,16 +34,24 @@ using ParameterValue = std::variant<Real, Vec3, bool, std::string>;
 
 enum class ParameterKind { Number, Point, Flag, Choice, Text };
 
+/// What a number, or a point, may be (task 8.2): any finite value, or
+/// above zero, not below it, from 0 to 1, above 0 and at most 1; a direction is
+/// a point that must not be zero.
+enum class ParameterRange { Any, Positive, NotNegative, Fraction, PositiveFraction, Direction };
+
 /// What a path holds.
 struct ParameterInfo {
     std::string path;
     ParameterKind kind{ParameterKind::Number};
     std::string unit;                    ///< SI, as "m", "N/m", "kg m^2", "1" for a pure number; empty for a word
     std::vector<std::string> choices;    ///< A choice's names
+    ParameterRange range{ParameterRange::Any};
+    bool may_be_infinite{false};         ///< Positive infinity means "none" here (a stop, a knee)
 };
 
 /// Every parameter of `t`, in a fixed order (points as points, not their
-/// components; the lumped masses and gear ratios that `t` has).
+/// components; the lumped masses, gear ratios, powertrain and brake system
+/// that `t` has).
 std::vector<ParameterInfo> parameters(const VehicleTemplate& t);
 
 /// Every parameter's path and value, in the order of parameters().
@@ -53,7 +61,8 @@ std::vector<std::pair<std::string, ParameterValue>> parameter_values(const Vehic
 ParameterValue get_parameter(const VehicleTemplate& t, const std::string& path);
 
 /// Set the value at `path`. Throws MBD-V009 for a path that is not one, a
-/// value of another kind, or a choice that is not one of its names.
+/// value of another kind or outside its range, or a choice that is not one of
+/// its names.
 void set_parameter(VehicleTemplate& t, const std::string& path, const ParameterValue& value);
 
 /// A named list of values by path: a setup (a circuit's springs, a wet

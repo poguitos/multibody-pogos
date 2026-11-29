@@ -1,0 +1,7 @@
+# multibody table, version 1
+# An example map over the front ride height and the yaw angle. The rows are in no order.
+yaw [deg], front_height [mm], A_x [m^2], A_y [m^2], A_z [m^2], B_x [m^3], B_y [m^3], B_z [m^3]
+10, 120, -0.80, -0.30, -1.10, 0, 0.20, 0.15
+0, 80, -0.75, 0, -1.60, 0, 0.30, 0
+10, 80, -0.85, -0.35, -1.40, 0, 0.28, 0.18
+0, 120, -0.70, 0, -1.20, 0, 0.22, 0

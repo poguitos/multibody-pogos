@@ -551,14 +551,18 @@ Real detail::design_spring_force(const CornerMotion& m, Real tyre_load, Real ove
 void detail::add_spring_unit(kernel::System& sys, const AxleConfig& ax, CornerHandle& c, Real design_force,
                              Real design_length)
 {
-    MBD_THROW_IF(!(ax.k_spring > 0.0), "MBD-V004: add_spring_unit: a linkage corner's spring needs k_spring > 0");
+    const bool curved = !ax.spring_curve.is_zero();
+    MBD_THROW_IF(!curved && !(ax.k_spring > 0.0),
+                 "MBD-V004: add_spring_unit: a linkage corner's spring needs k_spring > 0");
+    MBD_THROW_IF(curved && !ax.spring_curve.is_increasing(),
+                 "MBD-V004: add_spring_unit: a spring_curve must rise everywhere");
     const BodyIndex b1 = c.spring_end1.body, b2 = c.spring_end2.body;
     const Vec3 a1 = c.spring_end1.X_BM.p, a2 = c.spring_end2.X_BM.p;
     const Curve damper = ax.damper_curve.is_zero() ? Curve::linear(ax.c_damper) : ax.damper_curve;
     const bool top_mount = ax.top_mount_stiffness > 0.0;
 
     SpringDamperParams p;
-    p.spring = Curve::linear(ax.k_spring);
+    p.spring = curved ? ax.spring_curve : Curve::linear(ax.k_spring);
     p.free_length = design_length + p.spring.inverse(design_force);
     if (!top_mount) p.damper = damper;
     auto unit = std::make_shared<SpringDamper>(b1, b2, a1, a2, p);

@@ -1,0 +1,8 @@
+# multibody table, version 1
+speed [rpm], full_load [N m], drag [N m]
+0, 120, -15
+1000, 180, -20
+3000, 320, -30
+4500, 400, -38
+6000, 370, -46
+7000, 300, -52

@@ -449,6 +449,15 @@ VehicleHandle build_vehicle(kernel::System& sys,
         }
     }
 
+    // What a simple corner has no place for is refused, not ignored (D42).
+    for (const AxleConfig* ax : {&tmpl.front_axle, &tmpl.rear_axle}) {
+        MBD_THROW_IF(ax->suspension_type == SuspensionType::Simple
+                         && (!ax->spring_curve.is_zero() || !ax->damper_curve.is_zero() || std::isfinite(ax->bump_travel)
+                             || std::isfinite(ax->rebound_travel) || ax->top_mount_stiffness != 0.0),
+                     "MBD-V011: build_vehicle: a simple corner has a straight spring and damper (k_spring, c_damper) "
+                     "only; a spring or damper curve, stops or a top mount need a linkage");
+    }
+
     // --- Chassis (body 1), with the masses it carries (task 7.11) ---
     vh.chassis_body = sys.model.add_body(
         0, std::make_shared<kernel::FreeJointModel>(),

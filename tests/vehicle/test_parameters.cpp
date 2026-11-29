@@ -38,8 +38,8 @@ VehicleTemplate given_everywhere(VehicleTemplate t)
     return t;
 }
 
-/// A value changed: a number by 0.125 (plus a sixteenth of itself, so that
-/// zero moves too), a point by (0.125, -0.0625, 0.03125), a flag flipped, a
+/// A value changed: a number by 1/64 (and a 64th of itself, so that zero
+/// moves too and 0.92 stays a fraction), a point by (0.125, -0.0625, 0.03125), a flag flipped, a
 /// choice to its next name, a text extended. Each a different value of the
 /// same kind, exactly representable.
 ParameterValue changed(const ParameterInfo& info, const ParameterValue& v)
@@ -47,7 +47,7 @@ ParameterValue changed(const ParameterInfo& info, const ParameterValue& v)
     switch (info.kind) {
         case ParameterKind::Number: {
             const Real x = std::get<Real>(v);
-            return std::isfinite(x) ? Real(x + 0.125 + x / 16.0) : Real(0.5);
+            return std::isfinite(x) ? Real(x + 0.015625 + x / 64.0) : Real(0.5);
         }
         case ParameterKind::Point: return Vec3(std::get<Vec3>(v) + Vec3(0.125, -0.0625, 0.03125));
         case ParameterKind::Flag: return !std::get<bool>(v);

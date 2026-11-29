@@ -389,7 +389,7 @@ TEST_CASE("Model files: every error in a file names its place", "[io]")
                                      "x_pj": {"quaternion": [0.7071, 0.7071, 0, 0]}})")),
                StartsWith("MBD-I006: bodies[0].x_pj.quaternion: a rotation's quaternion must have unit length"));
     CHECK_THAT(error_of(one_body(R"({"parent": 2, "joint": "revolute", "inertia": {"mass": 1.0}})")),
-               StartsWith("MBD-K010") && ContainsSubstring("(at bodies[0] in the model file)"));
+               StartsWith("MBD-K010") && ContainsSubstring("(at bodies[0] in the file)"));
     CHECK_THAT(error_of(one_body(R"({"parent": 0, "joint": "revolute", "joint": "free", "inertia": {"mass": 1.0}})")),
                StartsWith("MBD-I004: the key 'joint' is given twice in one object"));
 
@@ -400,7 +400,7 @@ TEST_CASE("Model files: every error in a file names its place", "[io]")
                StartsWith("MBD-I006: constraints[0].j.body: there is no body 5 (the model has bodies 0, the ground, to 1)"));
     CHECK_THAT(error_of(head + R"("force_elements": [{"type": "SpringDamper", "body1": 0, "body2": 1,
                                   "anchor1": [0, 0, 0], "anchor2": [0, 0, 0], "params": {"free_length": -1}}]})"),
-               StartsWith("MBD-F003") && ContainsSubstring("(at force_elements[0] in the model file)"));
+               StartsWith("MBD-F003") && ContainsSubstring("(at force_elements[0] in the file)"));
     CHECK_THAT(error_of(head + R"("joint_forces": [{"type": "JointCoordinateForce", "body": 1,
                                   "params": {"upper_limit": "infinite"}}]})"),
                StartsWith("MBD-I006: joint_forces[0].params.upper_limit: expected a number (or \"inf\" or \"-inf\")"));

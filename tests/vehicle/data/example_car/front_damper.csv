@@ -1,0 +1,10 @@
+# multibody table, version 1
+# An example damper, not a real one: bump is a negative rate, and softer than rebound.
+extension_rate [mm/s], force [N]
+-1000, -1700
+-300, -800
+-100, -350
+0, 0
+100, 500
+300, 1200
+1000, 2900

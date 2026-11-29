@@ -2,8 +2,8 @@
 
 Plan task 8.1 (decisions D74, D75): how a car is described, the frame its
 points are given in, how the right side follows from the left, and how its
-parameters are addressed, overlaid and adjusted. The file format (task 8.2)
-is built on this.
+parameters are addressed, overlaid and adjusted. The file format
+(`docs/vehicle-files.md`, task 8.2) is built on this.
 
 | What | Where |
 |---|---|
@@ -64,9 +64,13 @@ for (const mbd::ParameterInfo& p : mbd::parameters(t)) std::cout << p.path << " 
   it, starting from that value: a right table written at one point keeps
   the mirror image at the others.
 - **Refusals** (MBD-V009): a path that is not one, named with the nearest
-  path; a value of another kind; a choice that is not one of its names.
-- **Not by path yet** (task 8.2 gives them files): the tyre's Magic Formula
-  coefficients, curves (dampers, stops), the aerodynamic map, a tyre model.
+  path; a value of another kind or outside its range (task 8.2: a mass that
+  is not positive, a share above 1); a choice that is not one of its names.
+- **Not by path**: the tyre's parameters, curves (springs, dampers, stops,
+  the engine's), the aerodynamic map. Vehicle files hold them
+  (`docs/vehicle-files.md`).
+- **The powertrain and the brake system** (`powertrain`, `brake_system`, task
+  8.2) have paths when the car has them.
 
 ## Parameter sets
 

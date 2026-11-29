@@ -67,8 +67,9 @@ A linkage corner's spring unit acts between two points:
   (a distance) from the lower arm turns a rocker on a hinge on the chassis;
   the unit acts between the rocker and the chassis.
 
-The unit is a `SpringDamper` (the spring `k_spring`, the damper `c_damper`
-or the table `damper_curve`), with a second one for the stops when
+The unit is a `SpringDamper` (the spring `k_spring` or the curve
+`spring_curve`, which must rise everywhere; the damper `c_damper` or the
+curve `damper_curve`), with a second one for the stops when
 `bump_travel` or `rebound_travel` is set: each stop engages once the unit has
 shortened (lengthened) by that travel from its design length. With
 `top_mount_stiffness` above zero the damper leaves the unit and acts in
@@ -86,7 +87,8 @@ rates per unit of wheel-centre rise (the corner alone on a fixed chassis,
 F the spring's force pushing apart, MR its rate of extension (the motion
 ratio), F_z the tyre load, M_x the tyre's overturning moment at rest, m_i
 and z_i each moving part's mass and the height of its centre of mass. The
-spring's free length follows. `set_vehicle_equilibrium` then puts every
+spring's free length follows, on a `spring_curve` the one at which the curve
+gives F at the unit's length there. `set_vehicle_equilibrium` then puts every
 corner at its design position, the chassis raised and pitched so that each
 wheel centre is at its tyre's loaded radius; a mixed car's simple corners
 are mounted where their wheel centres too are at Z = 0 there. A car of

@@ -54,6 +54,7 @@ add_library(multibody_core
     vehicle/brakes.cpp
     vehicle/mass_properties.cpp
     vehicle/parameters.cpp
+    vehicle/vehicle_fields.cpp
     vehicle/wheel.cpp
     analysis/position_kinematics.cpp
     analysis/bicycle_model.cpp
@@ -65,6 +66,8 @@ add_library(multibody_core
     analysis/recorder.cpp
     analysis/damper_dyno.cpp
     io/model_file.cpp
+    io/table_file.cpp
+    io/vehicle_file.cpp
     io/tir_file.cpp
 )
 
@@ -81,7 +84,7 @@ target_link_libraries(multibody_core
         spdlog::spdlog_header_only
     PRIVATE
         mbd_warnings
-        nlohmann_json::nlohmann_json   # model files, src/io/model_file.cpp only
+        nlohmann_json::nlohmann_json   # model and vehicle files, src/io only
 )
 
 # Each source file would otherwise parse Eigen and the kernel headers again,

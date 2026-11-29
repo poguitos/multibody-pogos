@@ -1,0 +1,7 @@
+# multibody table, version 1
+# An example progressive spring, from its free length.
+compression [mm], force [kN]
+0, 0
+100, 3
+200, 7
+300, 13

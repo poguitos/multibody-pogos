@@ -86,6 +86,7 @@ and the journal entry of the work refers to them by number
 | D73 | Subsystem tests: a table of every Phase 7 subsystem's analytic check, and the gaps it showed closed (camber gain from the front-view instant centre, a five-link as a double wishbone, the brakes holding against the powertrain) | 27 Nov 2026 | In force, task 7.12 |
 | D74 | The vehicle data model: every point in the vehicle frame (ISO 8855, origin on the ground below the front axle), left tables mirrored unless a right one is given; VehicleTemplate reshaped in place; parameter sets as named overlays by path | 28 Nov 2026 | In force, task 8.1 |
 | D75 | Parameters by path: one list of the template's fields with kinds and units; values left out read as the ones used; parameter sets applied in order; shims as design and setup stacks, refused by the builder until task 8.4 | 28 Nov 2026 | In force, task 8.1 |
+| D76 | Vehicle files: JSON keyed by the parameters' paths, the reader, writer and schema from the one list of fields; unknown keys, missing data and values without effect refused by name; curves and maps as CSV tables with units; a spring curve, and a powertrain and brake system as a car's data | 29 Nov 2026 | In force, task 8.2 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -3792,3 +3793,75 @@ and the journal entry of the work refers to them by number
     aerodynamic map and tyre models; task 8.2's files.
 - **Record.** Journal: Phase 8, the vehicle data model, part 2;
   `docs/vehicle-data.md`, `tests/vehicle/test_parameters.cpp`.
+
+## D76. Vehicle files: JSON keyed by the parameters' paths, the reader, writer and schema from the one list of fields; unknown keys, missing data and values without effect refused by name; curves and maps as CSV tables with units; a spring curve, and a powertrain and brake system as a car's data
+
+- **Context.** Task 8.2: "JSON with a schema, units and a version. Curve
+  files for dampers, springs, engine map, tyre and aero map. An unknown key
+  is an error, never ignored: a misspelt key must not fall back to a default
+  (D42)", done when an invalid file, or an unknown key, gives a message
+  naming the field. Model files (D56) set the manner: SI, a version, numbers
+  that read back as the same double, every error with its place.
+- **Decision.**
+  - **A key is a parameter's path** (D75). The list of fields moves to
+    `src/vehicle/vehicle_fields.cpp` and gains each field's range and when a
+    car needs it; the reader, the writer, the schema and `set_parameter` all
+    go through it. `set_parameter` now refuses a value outside its range too.
+  - **What the car uses must be in its file** (MBD-I005). The template's
+    defaults describe some other car, so a missing wheel mass, hardpoint or
+    damper is an error, as a misspelt one is. Which data is needed follows
+    from the car (its suspension, its spring layout, its coupling). What may
+    be left out is a feature that is off, a value that follows from others,
+    a part the car does not have, or a setting of the numerics.
+  - **A value that another replaces is refused beside it** (MBD-I010):
+    `k_spring` with `spring_curve`, `CdA` with `aero_map`, a stop without its
+    travel, curves on a simple corner.
+  - **Values that must fit together are checked when read** (MBD-I009): a
+    left wheel on the right, a redline below the peak. The geometry is left
+    to the builder, which solves it.
+  - **Curves and maps in CSV tables**: a first line with the format and
+    version, headings with each column's name and unit, checked against what
+    the table is used for; a few usual units (mm, mm/s, kN, rpm, deg)
+    converted there, once. JSON values are SI only.
+  - **Tyres** from .tir files, a Magic Formula's parameters in the file, or
+    a simple tyre's. A .tir key that no Magic Formula tyre has is refused
+    in a vehicle file (MBD-I011), from a list of the keys that .tir files
+    carry and the tyre does not use; `read_tir` alone still lists them (D63).
+  - **A saved file is complete in itself**: curves, map and tyres written out.
+  - **The schema is generated** (`docs/schema/vehicle.schema.json`), kept
+    equal to the program's by a test, and checked with an independent
+    validator (`jsonschema`, added to the Python test environment).
+  - **The template gains what the files must hold**: `spring_curve` on an
+    axle; `powertrain` and `brake_system`, optional, data for the
+    `Powertrain` and `BrakeSystem` that task 8.3's builder will make.
+    `build_vehicle` refuses on a simple corner what it would have ignored
+    (MBD-V011).
+- **Alternatives.**
+  - Defaults for missing keys, as model files have: shorter files, but a
+    default here is a number of another car, and the plan's reason against a
+    misspelt key (D42) holds for a forgotten one.
+  - Units on each value in JSON (`{"value": 35, "unit": "N/mm"}`): more to
+    read and a conversion at every number. Measured curves are where other
+    units come from; the tables convert them.
+  - A hand-written schema, or one enforced by a library in C++: a second
+    list of the keys, which could differ from the reader's; a schema also
+    cannot say what a car needs because of its other values.
+  - Curve files in JSON or as bare two-column CSV: the first is not what a
+    damper dyno or a spreadsheet writes, the second has no units and does
+    not say which quantity it holds (a spring's table given for a damper
+    would be read).
+  - Refusing every key of a part that the car does not use: a file could not
+    keep the other suspension's hardpoints while one is tried. Only values
+    that contradict one that is used are refused.
+- **Consequences.**
+  - On a file with every key (635 keys, 358 parameters), each key misspelt,
+    each key removed, and each value of three other kinds and outside its
+    range (196 values) is refused with a message naming its place; 127 keys
+    are needed by that car, and the 254 removals that are accepted are on a
+    list in the test, by name.
+  - A car read from its file is the same car bit for bit (every parameter;
+    0.2 s of driving).
+  - Nine more codes (I009 to I011, I030 to I034, V011; V004, V009 and the
+    older I codes widened).
+- **Record.** Journal: Phase 8, vehicle files; `docs/vehicle-files.md`,
+  `tests/vehicle/test_vehicle_files.cpp`, `python/tests/test_vehicle_schema.py`.

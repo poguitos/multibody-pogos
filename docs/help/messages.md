@@ -1064,11 +1064,14 @@ the wheel`
 
 ### MBD-V004
 
-`add_spring_unit: a linkage corner's spring needs k_spring > 0`
+`add_spring_unit: a linkage corner's spring needs k_spring > 0` /
+`add_spring_unit: a spring_curve must rise everywhere`
 
 - **Means:** a linkage corner's spring is set to carry its load at the
-  design position, which a spring without stiffness cannot do.
-- **What to do:** give the axle's `k_spring`.
+  design position, which a spring without stiffness, or whose force does not
+  rise with its compression, cannot do.
+- **What to do:** give the axle's `k_spring`, or a `spring_curve` whose values
+  and end slopes rise.
 
 ### MBD-V005
 
@@ -1145,12 +1148,15 @@ RL or RR> has no tyre`
 
 `'<path>' is not a parameter of the vehicle; the nearest is '<path>'` /
 `<path>: the value must be <a number, a point (three numbers), true or false,
-one of its names, a text>` / `<path>: '<name>' is not one of <names>`, each
-followed by `(in the parameter set '<name>')` when a set gave it
+one of its names, a text>` / `<path>: must be positive; it is <x>` (or: must
+not be negative, must be from 0 to 1, must be above 0 and at most 1, must be
+finite, a direction must not be zero) / `<path>: '<name>' is not one of
+<names>`, each followed by `(in the parameter set '<name>')` when a set gave it
 
 - **Means:** a vehicle parameter was addressed by a path that is not one
   (usually a misspelling: the message names the nearest path), given a value
-  of another kind, or a choice that is not one of its names (task 8.1,
+  of another kind or outside its range, or a choice that is not one of its
+  names (task 8.1; ranges, task 8.2;
   `mbd/vehicle/parameters.hpp`, `docs/vehicle-data.md`).
 - **What to do:** correct the path or the value; `parameters(t)` lists every
   path with its kind, unit and choices. A point's components are paths of
@@ -1168,15 +1174,31 @@ will apply; it is not written yet`
 - **What to do:** until task 8.4, give equal design and setup thicknesses,
   and move the hardpoint instead.
 
-## I: model files
+### MBD-V011
 
-Every message names its place in the file, as a path from the top:
+`build_vehicle: a simple corner has a straight spring and damper (k_spring,
+c_damper) only; a spring or damper curve, stops or a top mount need a linkage`
+
+- **Means:** an axle of simple corners was given a `spring_curve`, a
+  `damper_curve`, a finite `bump_travel` or `rebound_travel`, or a
+  `top_mount_stiffness`, which a simple corner has no place for. They are
+  refused rather than ignored.
+- **What to do:** leave them at their defaults, or choose a linkage
+  suspension.
+
+## I: files
+
+Model files (`docs/model-files.md`), vehicle files and parameter sets
+(`docs/vehicle-files.md`), and the files a vehicle file names. Every message
+names its place in the file, as a path from the top:
 `bodies[2].x_pj.quaternion` is the quaternion of the third body's parent-side
-joint frame (lists count from 0). `docs/model-files.md` describes the format.
+joint frame (lists count from 0). `(at <place> in the file)` after a message
+says where the file gave what the message is about.
 
 ### MBD-I001
 
-`cannot write the model file <path>` / `cannot read the model file <path>`
+`cannot write the <model, vehicle, parameter set> file <path>` / `cannot read
+the <model, vehicle, parameter set> file <path>`
 
 - **Means:** the file could not be opened: the folder does not exist, the
   name is wrong, or the file is open elsewhere or protected.
@@ -1192,7 +1214,8 @@ joint frame (lists count from 0). `docs/model-files.md` describes the format.
 
 ### MBD-I003
 
-`the file: not a model file: it must begin with "format": "multibody model"` /
+`the file: not a <model, vehicle, parameter set> file: it must begin with
+"format": "multibody <model, vehicle, parameter set>"` /
 `version: this program reads version 1; the file has <...>` /
 `units: this program reads SI units (m, kg, s, rad, N), "units": "SI"`
 
@@ -1203,7 +1226,9 @@ joint frame (lists count from 0). `docs/model-files.md` describes the format.
 
 ### MBD-I004
 
-`<place>: unknown key '<key>'; the keys here are <keys>` /
+`<place>: unknown key '<key>'; the keys here are <keys>` / `<place>: unknown
+key '<key>'; the nearest here is '<key>'; the keys here are <keys>` (vehicle
+files) /
 `the key '<key>' is given twice in one object`
 
 - **Means:** a key the format does not have at that place, usually a
@@ -1213,19 +1238,22 @@ joint frame (lists count from 0). `docs/model-files.md` describes the format.
 
 ### MBD-I005
 
-`<place>: the key '<key>' is missing`
+`<place>: the key '<key>' is missing` / `<place>: the key '<key>' is missing
+(or '<other>' in its place)`
 
 - **Means:** a key without a default is not given: a body's `parent`,
   `joint` or `inertia.mass`, an entry's `type`, a marker's `body`, and the
-  like.
-- **What to do:** add it (`docs/model-files.md` lists what each entry needs).
+  like. In a vehicle file: a value that this car uses, which is never taken
+  from the template's defaults, some other car's.
+- **What to do:** add it (`docs/model-files.md` lists what each entry needs,
+  `docs/vehicle-files.md` what a vehicle file may leave out).
 
 ### MBD-I006
 
 `<place>: expected <what>, found <what was there>` / `<place>: there is no
 body <n> (...)` / `<place>: a rotation's quaternion must have unit length;
 its length is <n>` / `<place>: a curve is either a table (x, y) or a line
-(slope, offset)`
+(slope, offset)` / `<place>: expected a list of <n>, found one of <m>`
 
 - **Means:** a value of the wrong kind (a text where a number belongs, two
   numbers where three do), a body that does not exist, a quaternion further
@@ -1238,7 +1266,7 @@ its length is <n>` / `<place>: a curve is either a table (x, y) or a line
 
 `<place>: unknown joint '<name>'; the joints are <names>` / `<place>: unknown
 constraint type '<type>'; the types are <types>` (and the same for force
-elements and joint forces)
+elements, joint forces and a vehicle file's tyres)
 
 - **Means:** a joint or a type the format does not know.
 - **What to do:** use one of the names listed. A file names joints by their
@@ -1247,7 +1275,7 @@ elements and joint forces)
 
 ### MBD-I008
 
-`<place>: <what> cannot be written to a model file`
+`<place>: <what> cannot be written to a file`
 
 - **Means:** the system holds something a file cannot: a force written as
   code (`UserForce`), a time function given as code (a constraint's `s` or
@@ -1256,6 +1284,49 @@ elements and joint forces)
   C++). The file is not written, rather than written without it.
 - **What to do:** write the model without it and add it in code after
   loading, or give the time function as a constant.
+- **In a vehicle file:** a tyre model written in C++, a value outside its
+  parameter's range (a file with it could not be read back), a name that is
+  not UTF-8 text; in a parameter set, a path given twice. Correct the value, or set the
+  tyre in code after loading.
+
+### MBD-I009
+
+`<place>: must be positive; it is <x>` (or: must not be negative, must be from
+0 to 1, must be above 0 and at most 1, must be finite, a direction must not
+be zero, `'<name>' is not one of <names>`) / `<place>: the left wheel's centre
+must be on the left ...` / `<place>: must be above <key>` / `<place>: the curve
+is zero everywhere; leave the key out for none` / `<place>: expected <n> rows,
+one for each point of the grid, found <m>`, and the like
+
+- **Means:** a value of a vehicle file is of the right kind, but outside its
+  range, not one of its names, or does not fit with another value: a wheel
+  centre on the wrong side (Y points left), a redline below the peak, a
+  trailing arm that is steered, a spring curve that does not rise.
+- **What to do:** correct the value at the place named; the schema
+  (`docs/schema/vehicle.schema.json`) gives each key's range.
+
+### MBD-I010
+
+`<place>: has no effect beside '<key>', which takes its place: give one of
+them` / `<place>: has no effect without '<key>'` / `<place>: has no effect on a
+simple corner, whose spring and damper are straight (k_spring, c_damper)`
+
+- **Means:** a vehicle file gives a value that the car would not use:
+  `k_spring` beside `spring_curve`, `CdA` beside `aero_map`, a stop without its
+  travel, a damper curve on a simple corner. It is refused, not ignored.
+- **What to do:** leave out the one that is not meant.
+
+### MBD-I011
+
+`<file>: <SECTION>.<KEY>: not a key of a Magic Formula tyre; the nearest is
+'<KEY>'`
+
+- **Means:** a .tir file named in a vehicle file has a key that neither the
+  tyre nor any .tir file this program knows has, probably a misspelling,
+  whose coefficient would stay at its default.
+- **What to do:** correct the key, or remove the line if it is a key of
+  another program's. `read_tir` on its own lists such keys in
+  `TirFile::ignored` instead.
 
 ### MBD-I020
 
@@ -1296,6 +1367,57 @@ elements and joint forces)
 
 - **Means:** a line of the file could not be read.
 - **What to do:** correct the line the message names.
+
+### MBD-I030
+
+`cannot read the file <path>`
+
+- **Means:** a table file, or a file that a vehicle file names, could not be
+  opened. Names are relative to the vehicle file's folder.
+- **What to do:** check the name and the folder.
+
+### MBD-I031
+
+`<file>, line <n>: not a table this program reads: the first line must be "#
+multibody table, version 1"` / `<file>: the file is empty: ...`
+
+- **Means:** the file is not a table file (`docs/vehicle-files.md`), or of
+  another version.
+- **What to do:** put that line first.
+
+### MBD-I032
+
+`<file>, line <n>: unknown column '<name>'; the columns here are <names>` /
+`the heading '<text>' must be a column's name and its unit in brackets` / `the
+column '<name>' is in '<unit>'; its units here are <units>` / `the column
+'<name>' is given twice` / `is missing` / `<file>: the line of column headings
+is missing`
+
+- **Means:** a table's headings are not those of the curve or map it is used
+  for: another quantity's table, a misspelling, a unit the quantity does not
+  have.
+- **What to do:** correct the heading; the message lists the columns.
+
+### MBD-I033
+
+`<file>, line <n>: <m> values for <k> columns` / `<file>, line <n>: <column>:
+'<text>' is not a number (decimals are written with a point)` / `<file>: the
+table has no rows`
+
+- **Means:** a row of a table could not be read. Decimal commas are the usual
+  cause: with commas between the columns they give too many values.
+- **What to do:** correct the line; write decimals with a point.
+
+### MBD-I034
+
+`<file>, line <n>: the point (<values>) is given before, on line <m>` /
+`<file>: the rows must give every combination of the variables' values (<n>
+points); <m> are missing, the first (<values>)`
+
+- **Means:** an aerodynamic map's rows are not a grid of its variables'
+  values, each combination once.
+- **What to do:** add or remove the rows named. A value that should be the
+  same in several rows must be written the same.
 
 ## P: the Python interface
 

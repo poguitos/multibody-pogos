@@ -122,6 +122,7 @@ mbd_add_test_exe(test_vehicle
     vehicle/test_mass_properties.cpp
     vehicle/test_subsystems.cpp
     vehicle/test_parameters.cpp
+    vehicle/test_vehicle_files.cpp
     test_vehicle.cpp
     test_vehicle_template.cpp
     test_steering.cpp
@@ -131,6 +132,9 @@ mbd_add_test_exe(test_vehicle
     test_multilink.cpp
     test_quarter_car.cpp
 )
+
+# The vehicle files' tests change files' JSON (task 8.2).
+target_link_libraries(test_vehicle PRIVATE nlohmann_json::nlohmann_json)
 
 mbd_add_test_exe(test_analysis
     analysis/test_track.cpp

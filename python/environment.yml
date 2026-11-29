@@ -22,6 +22,9 @@ dependencies:
   - rerun-sdk=0.43.0
   # The notebooks' plots (task 6.6, D58), added on 12 November 2026.
   - matplotlib-base=3.11.2
+  # The vehicle files' schema against an independent validator (task 8.2,
+  # D76), added on 29 November 2026.
+  - jsonschema=4.26.0
   # NumPy with OpenBLAS, not MKL: the MKL build stopped Python with
   # 0xc06d007f in crosscheck/'s environment on this machine.
   - libblas=*=*openblas

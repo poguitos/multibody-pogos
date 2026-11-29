@@ -1,0 +1,43 @@
+[MDI_HEADER]
+FILE_TYPE                = 'tir'
+FILE_VERSION             = 3.0
+FILE_FORMAT              = 'ASCII'
+! An example tyre for the vehicle files' tests, not a real one: few
+! coefficients, the rest left to their defaults.
+[UNITS]
+LENGTH                   = 'meter'
+FORCE                    = 'newton'
+ANGLE                    = 'radians'
+MASS                     = 'kg'
+TIME                     = 'second'
+[MODEL]
+FITTYP                   = 61
+LONGVL                   = 16.7
+[DIMENSION]
+UNLOADED_RADIUS          = 0.32
+WIDTH                    = 0.225
+[OPERATING_CONDITIONS]
+NOMPRES                  = 220000
+[VERTICAL]
+FNOMIN                   = 4500
+VERTICAL_STIFFNESS       = 230000
+VERTICAL_DAMPING         = 60
+[INERTIA]
+MASS                     = 9.5
+[STRUCTURAL]
+LONGITUDINAL_STIFFNESS   = 360000
+LATERAL_STIFFNESS        = 110000
+[LONGITUDINAL_COEFFICIENTS]
+PCX1                     = 1.6
+PDX1                     = 1.1
+PKX1                     = 22
+[LATERAL_COEFFICIENTS]
+PCY1                     = 1.3
+PDY1                     = 1.0
+PKY1                     = -20
+PKY2                     = 2.0
+PKY4                     = 2.0
+[ALIGNING_COEFFICIENTS]
+QBZ1                     = 10
+QCZ1                     = 1.1
+QDZ1                     = 0.12

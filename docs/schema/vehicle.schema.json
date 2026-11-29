@@ -1,0 +1,2131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "multibody vehicle file, version 1",
+  "description": "Generated from the program's list of parameters (mbd::io::vehicle_schema); see docs/vehicle-files.md. Units are SI.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "format": {"const": "multibody vehicle"},
+    "version": {"const": 1},
+    "units": {"const": "SI"},
+    "name": {"type": "string"},
+    "chassis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mass": {"type": "number", "exclusiveMinimum": 0, "description": "[kg]"},
+        "half_extents": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "com": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "inertia": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "xx": {"type": "number", "description": "[kg m^2]"},
+            "yy": {"type": "number", "description": "[kg m^2]"},
+            "zz": {"type": "number", "description": "[kg m^2]"},
+            "xy": {"type": "number", "description": "[kg m^2]"},
+            "xz": {"type": "number", "description": "[kg m^2]"},
+            "yz": {"type": "number", "description": "[kg m^2]"}
+          }
+        },
+        "lumped_masses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string"},
+              "mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+              "position": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "inertia": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "xx": {"type": "number", "description": "[kg m^2]"},
+                  "yy": {"type": "number", "description": "[kg m^2]"},
+                  "zz": {"type": "number", "description": "[kg m^2]"},
+                  "xy": {"type": "number", "description": "[kg m^2]"},
+                  "xz": {"type": "number", "description": "[kg m^2]"},
+                  "yz": {"type": "number", "description": "[kg m^2]"}
+                }
+              }
+            },
+            "required": ["name", "mass", "position"]
+          }
+        },
+        "CdA": {"type": "number", "minimum": 0, "description": "[m^2]"},
+        "ClA": {"type": "number", "minimum": 0, "description": "[m^2]"},
+        "aero_cop": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "aero_h_ref": {"type": "number", "description": "[m]"},
+        "aero_dClA_dh": {"type": "number", "minimum": 0, "description": "[m]"},
+        "aero_reference_point": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "aero_front_point": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "aero_rear_point": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "aero_map": {
+          "$ref": "#/$defs/aero_map",
+          "description": "a map of the aerodynamic forces and moments, in place of CdA and ClA"
+        }
+      },
+      "required": ["mass", "com"]
+    },
+    "front_axle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suspension_type": {
+          "enum": ["Simple", "DoubleWishbone", "McPherson", "FiveLink", "TrailingArm", "SolidAxle"]
+        },
+        "is_steered": {"type": "boolean"},
+        "wheel_centre": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "wheel_centre_right": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "k_spring": {"type": "number", "exclusiveMinimum": 0, "description": "[N/m]"},
+        "c_damper": {"type": "number", "minimum": 0, "description": "[N s/m]"},
+        "spring_rest_length": {"type": "number", "exclusiveMinimum": 0, "description": "[m]"},
+        "spring_layout": {"enum": ["CoilOver", "Pushrod"]},
+        "bump_travel": {
+          "anyOf": [{"type": "number", "minimum": 0}, {"const": "inf"}],
+          "description": "[m]"
+        },
+        "rebound_travel": {
+          "anyOf": [{"type": "number", "minimum": 0}, {"const": "inf"}],
+          "description": "[m]"
+        },
+        "top_mount_stiffness": {"type": "number", "minimum": 0, "description": "[N/m]"},
+        "k_arb": {"type": "number", "minimum": 0, "description": "[N/m]"},
+        "c_arb": {"type": "number", "minimum": 0, "description": "[N s/m]"},
+        "arb_links": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "bearing": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_end": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "link_lower": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"}
+          }
+        },
+        "wheel_mass": {"type": "number", "exclusiveMinimum": 0, "description": "[kg]"},
+        "dwb": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "rocker_pushrod": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_spring": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "dwb_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "rocker_pushrod": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_spring": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "mcpherson": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_top": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_lower": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            }
+          }
+        },
+        "mcpherson_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_top": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_lower": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            }
+          }
+        },
+        "five_link": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inner": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "outer": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_upright": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "five_link_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inner": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "outer": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_upright": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "trailing_arm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "trailing_arm_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "solid_axle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lower_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lower_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "upper_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "upper_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "panhard_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "panhard_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "upright_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "axle_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "rocker_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "shims": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "camber": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            },
+            "toe": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            },
+            "pushrod": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "spring_curve": {
+          "$ref": "#/$defs/curve",
+          "description": "the spring's force against its compression from its free length, in place of k_spring [N against m]; a table file's columns: compression, force"
+        },
+        "damper_curve": {
+          "$ref": "#/$defs/curve",
+          "description": "the damper's force against the unit's rate of extension, in place of c_damper: positive in rebound [N against m/s]; a table file's columns: extension_rate, force"
+        },
+        "bump_stop": {
+          "$ref": "#/$defs/curve",
+          "description": "the bump stop's force against its own compression [N against m]; a table file's columns: compression, force"
+        },
+        "rebound_stop": {
+          "$ref": "#/$defs/curve",
+          "description": "the rebound stop's force against its own extension [N against m]; a table file's columns: extension, force"
+        },
+        "tyre": {
+          "$ref": "#/$defs/tyre",
+          "description": "the axle's tyres: a .tir file, a Magic Formula's parameters, or a simple tyre's"
+        }
+      },
+      "required": ["suspension_type", "is_steered", "wheel_centre", "wheel_mass", "tyre"]
+    },
+    "rear_axle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suspension_type": {
+          "enum": ["Simple", "DoubleWishbone", "McPherson", "FiveLink", "TrailingArm", "SolidAxle"]
+        },
+        "is_steered": {"type": "boolean"},
+        "wheel_centre": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "wheel_centre_right": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        },
+        "k_spring": {"type": "number", "exclusiveMinimum": 0, "description": "[N/m]"},
+        "c_damper": {"type": "number", "minimum": 0, "description": "[N s/m]"},
+        "spring_rest_length": {"type": "number", "exclusiveMinimum": 0, "description": "[m]"},
+        "spring_layout": {"enum": ["CoilOver", "Pushrod"]},
+        "bump_travel": {
+          "anyOf": [{"type": "number", "minimum": 0}, {"const": "inf"}],
+          "description": "[m]"
+        },
+        "rebound_travel": {
+          "anyOf": [{"type": "number", "minimum": 0}, {"const": "inf"}],
+          "description": "[m]"
+        },
+        "top_mount_stiffness": {"type": "number", "minimum": 0, "description": "[N/m]"},
+        "k_arb": {"type": "number", "minimum": 0, "description": "[N/m]"},
+        "c_arb": {"type": "number", "minimum": 0, "description": "[N s/m]"},
+        "arb_links": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "bearing": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_end": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "link_lower": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"}
+          }
+        },
+        "wheel_mass": {"type": "number", "exclusiveMinimum": 0, "description": "[kg]"},
+        "dwb": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "rocker_pushrod": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_spring": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "dwb_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "uca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "rocker_pushrod": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "rocker_spring": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "pushrod_spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "mcpherson": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_top": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_lower": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            }
+          }
+        },
+        "mcpherson_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lca_pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lca_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_top": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "strut_lower": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_inner": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "tierod_outer": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "arm_axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            }
+          }
+        },
+        "five_link": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inner": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "outer": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_upright": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "five_link_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inner": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "outer": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {"type": "number"},
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "[x, y, z] [m]"
+              },
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_upright": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "trailing_arm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "trailing_arm_right": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pivot": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "axis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "a direction [x, y, z], forward, left, up"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_arm": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "solid_axle": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lower_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "lower_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "upper_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "upper_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "panhard_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "panhard_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_chassis": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            },
+            "spring_axle": {
+              "type": "array",
+              "items": {"type": "number"},
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] [m]"
+            }
+          }
+        },
+        "arm_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "upright_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "axle_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "rocker_mass": {"type": "number", "minimum": 0, "description": "[kg]"},
+        "shims": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "camber": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            },
+            "toe": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            },
+            "pushrod": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                },
+                "right": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "design": {"type": "number", "description": "[m]"},
+                    "setup": {"type": "number", "description": "[m]"}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "spring_curve": {
+          "$ref": "#/$defs/curve",
+          "description": "the spring's force against its compression from its free length, in place of k_spring [N against m]; a table file's columns: compression, force"
+        },
+        "damper_curve": {
+          "$ref": "#/$defs/curve",
+          "description": "the damper's force against the unit's rate of extension, in place of c_damper: positive in rebound [N against m/s]; a table file's columns: extension_rate, force"
+        },
+        "bump_stop": {
+          "$ref": "#/$defs/curve",
+          "description": "the bump stop's force against its own compression [N against m]; a table file's columns: compression, force"
+        },
+        "rebound_stop": {
+          "$ref": "#/$defs/curve",
+          "description": "the rebound stop's force against its own extension [N against m]; a table file's columns: extension, force"
+        },
+        "tyre": {
+          "$ref": "#/$defs/tyre",
+          "description": "the axle's tyres: a .tir file, a Magic Formula's parameters, or a simple tyre's"
+        }
+      },
+      "required": ["suspension_type", "is_steered", "wheel_centre", "wheel_mass", "tyre"]
+    },
+    "steering": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_steer_angle": {"type": "number", "exclusiveMinimum": 0, "description": "[rad]"},
+        "steering_ratio": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"},
+        "input": {"enum": ["RackTravel", "WheelAngle", "WheelTorque"]},
+        "column_stiffness": {"type": "number", "exclusiveMinimum": 0, "description": "[N m/rad]"},
+        "column_damping": {"type": "number", "minimum": 0, "description": "[N m s/rad]"},
+        "wheel_inertia": {"type": "number", "exclusiveMinimum": 0, "description": "[kg m^2]"},
+        "pinion_inertia": {"type": "number", "exclusiveMinimum": 0, "description": "[kg m^2]"},
+        "column_axis": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "a direction [x, y, z], forward, left, up"
+        },
+        "stop_stiffness": {"type": "number", "minimum": 0, "description": "[N/m]"},
+        "rack_centre": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[x, y, z] [m]"
+        }
+      },
+      "required": ["input"]
+    },
+    "drivetrain": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_torque": {"type": "number", "minimum": 0, "description": "[N m]"},
+            "idle_rpm": {"type": "number", "minimum": 0, "description": "[rpm]"},
+            "peak_torque_rpm": {"type": "number", "exclusiveMinimum": 0, "description": "[rpm]"},
+            "redline_rpm": {"type": "number", "exclusiveMinimum": 0, "description": "[rpm]"},
+            "idle_torque_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "[no unit]"
+            },
+            "redline_torque_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "[no unit]"
+            },
+            "inertia": {"type": "number", "minimum": 0, "description": "[kg m^2]"}
+          }
+        },
+        "gearbox": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ratios": {
+              "type": "array",
+              "items": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"}
+            },
+            "final_drive": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"},
+            "efficiency": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "[no unit]"
+            },
+            "shift_up_rpm": {"type": "number", "exclusiveMinimum": 0, "description": "[rpm]"},
+            "shift_down_rpm": {"type": "number", "minimum": 0, "description": "[rpm]"}
+          }
+        },
+        "brakes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_torque": {"type": "number", "minimum": 0, "description": "[N m]"},
+            "front_bias": {"type": "number", "minimum": 0, "maximum": 1, "description": "[no unit]"}
+          }
+        },
+        "layout": {"enum": ["RWD", "FWD", "AWD"]},
+        "front_torque_split": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "[no unit]"
+        }
+      }
+    },
+    "powertrain": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inertia": {"type": "number", "exclusiveMinimum": 0, "description": "[kg m^2]"},
+            "idle_speed": {"type": "number", "minimum": 0, "description": "[rad/s]"},
+            "redline_speed": {"type": "number", "exclusiveMinimum": 0, "description": "[rad/s]"},
+            "idle_gain": {"type": "number", "minimum": 0, "description": "[N m s]"},
+            "max_power": {"type": "number", "minimum": 0, "description": "[W]"},
+            "full_load": {
+              "$ref": "#/$defs/curve",
+              "description": "the torque at full throttle against the speed [N m against rad/s]; a table file's columns: speed, full_load"
+            },
+            "drag": {
+              "$ref": "#/$defs/curve",
+              "description": "the torque at no throttle against the speed: negative, engine braking [N m against rad/s]; a table file's columns: speed, drag"
+            }
+          }
+        },
+        "coupling": {"enum": ["TorqueConverter", "Clutch", "Direct"]},
+        "converter_capacity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "[rad/s / sqrt(N m)]"
+        },
+        "converter_stall_ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "[no unit]"
+        },
+        "converter_coupling_point": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "[no unit]"
+        },
+        "clutch_capacity": {"type": "number", "exclusiveMinimum": 0, "description": "[N m]"},
+        "clutch_slip_speed": {"type": "number", "exclusiveMinimum": 0, "description": "[rad/s]"},
+        "gear_ratios": {
+          "type": "array",
+          "items": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"}
+        },
+        "final_drive": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"},
+        "efficiency": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "[no unit]"
+        },
+        "automatic": {"type": "boolean"},
+        "shift_up_speed": {"type": "number", "exclusiveMinimum": 0, "description": "[rad/s]"},
+        "shift_down_speed": {"type": "number", "minimum": 0, "description": "[rad/s]"},
+        "shift_time": {"type": "number", "exclusiveMinimum": 0, "description": "[s]"},
+        "layout": {"enum": ["RWD", "FWD", "AWD"]},
+        "front_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "[no unit]"},
+        "centre_viscous": {"type": "number", "minimum": 0, "description": "[N m s]"},
+        "differential": {"enum": ["Open", "Locked", "LimitedSlip"]},
+        "lsd_viscous": {"type": "number", "minimum": 0, "description": "[N m s]"},
+        "lsd_preload": {"type": "number", "minimum": 0, "description": "[N m]"},
+        "lsd_ramp": {"type": "number", "minimum": 0, "description": "[no unit]"},
+        "lsd_slip_speed": {"type": "number", "exclusiveMinimum": 0, "description": "[rad/s]"},
+        "input_inertia": {"type": "number", "minimum": 0, "description": "[kg m^2]"},
+        "carrier_inertia": {"type": "number", "exclusiveMinimum": 0, "description": "[kg m^2]"},
+        "side_gear_inertia": {"type": "number", "exclusiveMinimum": 0, "description": "[kg m^2]"},
+        "spider_inertia": {"type": "number", "exclusiveMinimum": 0, "description": "[kg m^2]"},
+        "shaft_stiffness": {"type": "number", "exclusiveMinimum": 0, "description": "[N m/rad]"},
+        "shaft_damping": {"type": "number", "minimum": 0, "description": "[N m s/rad]"},
+        "isolator": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "stiffness": {"type": "number", "minimum": 0, "description": "[N m/rad]"},
+            "A": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"},
+            "beta": {"type": "number", "description": "[1/rad^n]"},
+            "gamma": {"type": "number", "description": "[1/rad^n]"},
+            "n": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"}
+          }
+        }
+      }
+    },
+    "brake_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_pressure": {"type": "number", "minimum": 0, "description": "[Pa]"},
+        "response_time": {"type": "number", "exclusiveMinimum": 0, "description": "[s]"},
+        "front_gain": {"type": "number", "minimum": 0, "description": "[N m/Pa]"},
+        "rear_gain": {"type": "number", "minimum": 0, "description": "[N m/Pa]"},
+        "knee_pressure": {
+          "anyOf": [{"type": "number", "minimum": 0}, {"const": "inf"}],
+          "description": "[Pa]"
+        },
+        "rear_slope": {"type": "number", "minimum": 0, "description": "[no unit]"},
+        "abs": {"type": "boolean"},
+        "abs_release_slip": {"type": "number", "exclusiveMinimum": 0, "description": "[no unit]"},
+        "abs_apply_slip": {"type": "number", "minimum": 0, "description": "[no unit]"},
+        "abs_min_speed": {"type": "number", "minimum": 0, "description": "[m/s]"},
+        "lock_time": {"type": "number", "exclusiveMinimum": 0, "description": "[s]"}
+      }
+    }
+  },
+  "required": ["format", "version", "name", "chassis", "front_axle", "rear_axle", "steering"],
+  "$defs": {
+    "curve": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {"type": "string", "description": "a table file, from this file's folder"}
+          },
+          "required": ["file"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {"type": "array", "items": {"type": "number"}, "minItems": 2},
+            "y": {"type": "array", "items": {"type": "number"}, "minItems": 2}
+          },
+          "required": ["x", "y"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"slope": {"type": "number"}, "offset": {"type": "number"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "shape": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stiffness": {"type": "number", "minimum": 0},
+                "linear_range": {"type": "number", "minimum": 0},
+                "stop": {"type": "number", "minimum": 0},
+                "stop_stiffness": {"type": "number", "minimum": 0}
+              }
+            }
+          },
+          "required": ["shape"]
+        }
+      ]
+    },
+    "aero_map": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {"type": "string", "description": "a table file, from this file's folder"}
+          },
+          "required": ["file"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "front_height": {"type": "array", "items": {"type": "number"}, "minItems": 1},
+            "rear_height": {"type": "array", "items": {"type": "number"}, "minItems": 1},
+            "pitch": {"type": "array", "items": {"type": "number"}, "minItems": 1},
+            "roll": {"type": "array", "items": {"type": "number"}, "minItems": 1},
+            "yaw": {"type": "array", "items": {"type": "number"}, "minItems": 1},
+            "coefficients": {
+              "type": "array",
+              "items": {"type": "array", "items": {"type": "number"}, "minItems": 6, "maxItems": 6}
+            }
+          },
+          "required": ["coefficients"]
+        }
+      ]
+    },
+    "tyre": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {"type": "string", "description": "a .tir file, from this file's folder"}
+          },
+          "required": ["file"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"const": "magic_formula"},
+            "FITTYP": {"enum": [6, 21, 61, 62]},
+            "TYRESIDE": {"enum": ["LEFT", "RIGHT"]},
+            "LONGVL": {"type": "number"},
+            "VXLOW": {"type": "number"},
+            "UNLOADED_RADIUS": {"type": "number"},
+            "WIDTH": {"type": "number"},
+            "RIM_RADIUS": {"type": "number"},
+            "RIM_WIDTH": {"type": "number"},
+            "ASPECT_RATIO": {"type": "number"},
+            "INFLPRES": {"type": "number"},
+            "NOMPRES": {"type": "number"},
+            "FNOMIN": {"type": "number"},
+            "VERTICAL_STIFFNESS": {"type": "number"},
+            "VERTICAL_DAMPING": {"type": "number"},
+            "BREFF": {"type": "number"},
+            "DREFF": {"type": "number"},
+            "FREFF": {"type": "number"},
+            "Q_RE0": {"type": "number"},
+            "Q_V1": {"type": "number"},
+            "Q_V2": {"type": "number"},
+            "Q_FZ2": {"type": "number"},
+            "Q_FCX": {"type": "number"},
+            "Q_FCY": {"type": "number"},
+            "PFZ1": {"type": "number"},
+            "LONGITUDINAL_STIFFNESS": {"type": "number"},
+            "LATERAL_STIFFNESS": {"type": "number"},
+            "PCFX1": {"type": "number"},
+            "PCFX2": {"type": "number"},
+            "PCFX3": {"type": "number"},
+            "PCFY1": {"type": "number"},
+            "PCFY2": {"type": "number"},
+            "PCFY3": {"type": "number"},
+            "LFZO": {"type": "number"},
+            "LCX": {"type": "number"},
+            "LMUX": {"type": "number"},
+            "LEX": {"type": "number"},
+            "LKX": {"type": "number"},
+            "LHX": {"type": "number"},
+            "LVX": {"type": "number"},
+            "LCY": {"type": "number"},
+            "LMUY": {"type": "number"},
+            "LEY": {"type": "number"},
+            "LKY": {"type": "number"},
+            "LKYC": {"type": "number"},
+            "LKZC": {"type": "number"},
+            "LHY": {"type": "number"},
+            "LVY": {"type": "number"},
+            "LTR": {"type": "number"},
+            "LRES": {"type": "number"},
+            "LXAL": {"type": "number"},
+            "LYKA": {"type": "number"},
+            "LVYKA": {"type": "number"},
+            "LS": {"type": "number"},
+            "LMX": {"type": "number"},
+            "LVMX": {"type": "number"},
+            "LMY": {"type": "number"},
+            "LMUV": {"type": "number"},
+            "LSGKP": {"type": "number"},
+            "LSGAL": {"type": "number"},
+            "LGAX": {"type": "number"},
+            "LGAY": {"type": "number"},
+            "LGAZ": {"type": "number"},
+            "PCX1": {"type": "number"},
+            "PDX1": {"type": "number"},
+            "PDX2": {"type": "number"},
+            "PDX3": {"type": "number"},
+            "PEX1": {"type": "number"},
+            "PEX2": {"type": "number"},
+            "PEX3": {"type": "number"},
+            "PEX4": {"type": "number"},
+            "PKX1": {"type": "number"},
+            "PKX2": {"type": "number"},
+            "PKX3": {"type": "number"},
+            "PHX1": {"type": "number"},
+            "PHX2": {"type": "number"},
+            "PVX1": {"type": "number"},
+            "PVX2": {"type": "number"},
+            "PPX1": {"type": "number"},
+            "PPX2": {"type": "number"},
+            "PPX3": {"type": "number"},
+            "PPX4": {"type": "number"},
+            "RBX1": {"type": "number"},
+            "RBX2": {"type": "number"},
+            "RBX3": {"type": "number"},
+            "RCX1": {"type": "number"},
+            "REX1": {"type": "number"},
+            "REX2": {"type": "number"},
+            "RHX1": {"type": "number"},
+            "PTX1": {"type": "number"},
+            "PTX2": {"type": "number"},
+            "PTX3": {"type": "number"},
+            "QSX1": {"type": "number"},
+            "QSX2": {"type": "number"},
+            "QSX3": {"type": "number"},
+            "QSX4": {"type": "number"},
+            "QSX5": {"type": "number"},
+            "QSX6": {"type": "number"},
+            "QSX7": {"type": "number"},
+            "QSX8": {"type": "number"},
+            "QSX9": {"type": "number"},
+            "QSX10": {"type": "number"},
+            "QSX11": {"type": "number"},
+            "QSX12": {"type": "number"},
+            "QSX13": {"type": "number"},
+            "QSX14": {"type": "number"},
+            "PPMX1": {"type": "number"},
+            "PCY1": {"type": "number"},
+            "PDY1": {"type": "number"},
+            "PDY2": {"type": "number"},
+            "PDY3": {"type": "number"},
+            "PEY1": {"type": "number"},
+            "PEY2": {"type": "number"},
+            "PEY3": {"type": "number"},
+            "PEY4": {"type": "number"},
+            "PEY5": {"type": "number"},
+            "PKY1": {"type": "number"},
+            "PKY2": {"type": "number"},
+            "PKY3": {"type": "number"},
+            "PKY4": {"type": "number"},
+            "PKY5": {"type": "number"},
+            "PKY6": {"type": "number"},
+            "PKY7": {"type": "number"},
+            "PHY1": {"type": "number"},
+            "PHY2": {"type": "number"},
+            "PHY3": {"type": "number"},
+            "PVY1": {"type": "number"},
+            "PVY2": {"type": "number"},
+            "PVY3": {"type": "number"},
+            "PVY4": {"type": "number"},
+            "PPY1": {"type": "number"},
+            "PPY2": {"type": "number"},
+            "PPY3": {"type": "number"},
+            "PPY4": {"type": "number"},
+            "PPY5": {"type": "number"},
+            "RBY1": {"type": "number"},
+            "RBY2": {"type": "number"},
+            "RBY3": {"type": "number"},
+            "RBY4": {"type": "number"},
+            "RCY1": {"type": "number"},
+            "REY1": {"type": "number"},
+            "REY2": {"type": "number"},
+            "RHY1": {"type": "number"},
+            "RHY2": {"type": "number"},
+            "RVY1": {"type": "number"},
+            "RVY2": {"type": "number"},
+            "RVY3": {"type": "number"},
+            "RVY4": {"type": "number"},
+            "RVY5": {"type": "number"},
+            "RVY6": {"type": "number"},
+            "PTY1": {"type": "number"},
+            "PTY2": {"type": "number"},
+            "QSY1": {"type": "number"},
+            "QSY2": {"type": "number"},
+            "QSY3": {"type": "number"},
+            "QSY4": {"type": "number"},
+            "QSY5": {"type": "number"},
+            "QSY6": {"type": "number"},
+            "QSY7": {"type": "number"},
+            "QSY8": {"type": "number"},
+            "QBZ1": {"type": "number"},
+            "QBZ2": {"type": "number"},
+            "QBZ3": {"type": "number"},
+            "QBZ4": {"type": "number"},
+            "QBZ5": {"type": "number"},
+            "QBZ9": {"type": "number"},
+            "QBZ10": {"type": "number"},
+            "QCZ1": {"type": "number"},
+            "QDZ1": {"type": "number"},
+            "QDZ2": {"type": "number"},
+            "QDZ3": {"type": "number"},
+            "QDZ4": {"type": "number"},
+            "QDZ6": {"type": "number"},
+            "QDZ7": {"type": "number"},
+            "QDZ8": {"type": "number"},
+            "QDZ9": {"type": "number"},
+            "QDZ10": {"type": "number"},
+            "QDZ11": {"type": "number"},
+            "QEZ1": {"type": "number"},
+            "QEZ2": {"type": "number"},
+            "QEZ3": {"type": "number"},
+            "QEZ4": {"type": "number"},
+            "QEZ5": {"type": "number"},
+            "QHZ1": {"type": "number"},
+            "QHZ2": {"type": "number"},
+            "QHZ3": {"type": "number"},
+            "QHZ4": {"type": "number"},
+            "PPZ1": {"type": "number"},
+            "PPZ2": {"type": "number"},
+            "SSZ1": {"type": "number"},
+            "SSZ2": {"type": "number"},
+            "SSZ3": {"type": "number"},
+            "SSZ4": {"type": "number"}
+          },
+          "required": ["type", "FITTYP", "FNOMIN", "UNLOADED_RADIUS"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"const": "linear"},
+            "free_radius": {"type": "number"},
+            "vertical_stiffness": {"type": "number"},
+            "vertical_damping": {"type": "number"},
+            "nominal_load": {"type": "number"},
+            "low_speed": {"type": "number"},
+            "rolling_resistance": {"type": "number"},
+            "carcass_stiffness_x": {"type": "number"},
+            "carcass_stiffness_y": {"type": "number"},
+            "slip_stiffness": {"type": "number"},
+            "cornering_stiffness": {"type": "number"},
+            "friction": {"type": "number"},
+            "trail": {"type": "number"}
+          },
+          "required": [
+            "type",
+            "free_radius",
+            "vertical_stiffness",
+            "vertical_damping",
+            "nominal_load",
+            "low_speed",
+            "rolling_resistance",
+            "carcass_stiffness_x",
+            "carcass_stiffness_y",
+            "slip_stiffness",
+            "cornering_stiffness",
+            "friction",
+            "trail"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"const": "fiala"},
+            "free_radius": {"type": "number"},
+            "vertical_stiffness": {"type": "number"},
+            "vertical_damping": {"type": "number"},
+            "nominal_load": {"type": "number"},
+            "low_speed": {"type": "number"},
+            "rolling_resistance": {"type": "number"},
+            "carcass_stiffness_x": {"type": "number"},
+            "carcass_stiffness_y": {"type": "number"},
+            "slip_stiffness": {"type": "number"},
+            "cornering_stiffness": {"type": "number"},
+            "friction_max": {"type": "number"},
+            "friction_min": {"type": "number"},
+            "width": {"type": "number"}
+          },
+          "required": [
+            "type",
+            "free_radius",
+            "vertical_stiffness",
+            "vertical_damping",
+            "nominal_load",
+            "low_speed",
+            "rolling_resistance",
+            "carcass_stiffness_x",
+            "carcass_stiffness_y",
+            "slip_stiffness",
+            "cornering_stiffness",
+            "friction_max",
+            "friction_min",
+            "width"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"const": "brush"},
+            "free_radius": {"type": "number"},
+            "vertical_stiffness": {"type": "number"},
+            "vertical_damping": {"type": "number"},
+            "nominal_load": {"type": "number"},
+            "low_speed": {"type": "number"},
+            "rolling_resistance": {"type": "number"},
+            "carcass_stiffness_x": {"type": "number"},
+            "carcass_stiffness_y": {"type": "number"},
+            "slip_stiffness": {"type": "number"},
+            "half_contact_length": {"type": "number"},
+            "friction": {"type": "number"}
+          },
+          "required": [
+            "type",
+            "free_radius",
+            "vertical_stiffness",
+            "vertical_damping",
+            "nominal_load",
+            "low_speed",
+            "rolling_resistance",
+            "carcass_stiffness_x",
+            "carcass_stiffness_y",
+            "slip_stiffness",
+            "half_contact_length",
+            "friction"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -22,7 +22,9 @@
 #include "mbd/forces/tire.hpp"
 #include "mbd/kernel/constraints.hpp"
 #include "mbd/kernel/simulator.hpp"
+#include "mbd/vehicle/brakes.hpp"
 #include "mbd/vehicle/drivetrain_params.hpp"
+#include "mbd/vehicle/powertrain.hpp"
 #include "mbd/vehicle/suspension/double_wishbone.hpp"
 #include "mbd/vehicle/suspension/mcpherson.hpp"
 #include "mbd/vehicle/suspension/multilink.hpp"
@@ -230,6 +232,13 @@ struct AxleConfig {
     // Spring-damper
     Real k_spring{25000.0};
     Real c_damper{2000.0};
+    /// The spring's force against its compression from its free length [N
+    /// against m], in place of k_spring's straight line when not zero (task
+    /// 8.2): it must rise everywhere. The builder finds the free length that
+    /// gives the design force at the design length on the curve. Linkage
+    /// corners only (MBD-V011), as the damper's curve, the top mount and the
+    /// stops below.
+    Curve spring_curve;
     /// A simple corner's spring's free length [m]. A linkage corner's is
     /// found by the builder instead (task 7.6): the length at which its
     /// spring holds the corner at its design position under the car's
@@ -441,6 +450,11 @@ struct VehicleTemplate {
     AxleConfig rear_axle;
     SteeringConfig steering;
     DrivetrainParams drivetrain;
+    /// The powertrain with states of its own (task 7.8) and the brakes with
+    /// line pressures (task 7.9), when the car has them (task 8.2): their
+    /// data, for a Powertrain and a BrakeSystem made from them.
+    std::optional<PowertrainParams> powertrain;
+    std::optional<BrakeSystemParams> brake_system;
 
     /// The rear axle by default 2.7 m behind the front (each axle's place is
     /// its wheel_centre).
