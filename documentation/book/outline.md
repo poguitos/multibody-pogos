@@ -389,7 +389,11 @@ to tell a user about a car before it runs, and what to compare each number
 with. *J: Phase 8, diagnostics. D81.* Reference cars that say they are
 invented; a test that a parameter is read, by moving it and asking the model;
 the car that steered the wrong way and the one line of geometry that said so.
-*J: Phase 8, reference cars. D82.*
+*J: Phase 8, reference cars. D82.* Cars in Python: one name for a thing in code,
+files and messages; a vector for optimisers, checked where the optimum is
+known; what a suite of rolling chassis could not see (a driveline too stiff to
+run, a car settled under its own thrust, a tyre that makes power). *J: Phase 8,
+the Python front end. D83.*
 
 Already marked for vehicle analyses (9): the virtual kingpin, the steering
 axis of a five-link as the screw axis of a motion, decided by what is held,

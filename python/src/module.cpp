@@ -50,4 +50,5 @@ PYBIND11_MODULE(_mbd, m)
     bind_simulator(m);
     bind_analysis(m);
     bind_files(m);
+    bind_vehicle(m);
 }

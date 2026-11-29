@@ -67,6 +67,7 @@ public:
 
     BrakeSystemParams params;
     Real pedal{0.0};   ///< 0..1
+    bool acts{true};   ///< False: it applies no torque (while Vehicle::settle finds the car's rest)
     /// Other torques on each wheel about its axle besides the tyre's (a
     /// drive's), for the decision to lock and release; none if not set.
     std::function<Real(int corner)> drive_torque;

@@ -20,8 +20,10 @@
 #include "mbd/io/vehicle_file.hpp"
 #include "mbd/kernel/simulator.hpp"
 #include "mbd/vehicle/diagnostics.hpp"
+#include "mbd/vehicle/parameters.hpp"
 #include "mbd/vehicle/setup.hpp"
 #include "mbd/vehicle/vehicle.hpp"
+#include "support/parity.hpp"
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
@@ -143,6 +145,21 @@ TEST_CASE("Reference cars: the formula car is set up to its targets", "[vehicle]
     kernel::Simulator sim(sys);
     car.place(sim);
     const SetupState s = measure_setup(sim, car);
+    // The whole car stands as the rolling chassis does: its engine idles at 420
+    // rad/s, its clutch closed (until task 8.7 that pushed the car settled by
+    // it). Both are settled to 1e-8 m/s^2; on springs of 70 kN/m and 200 kg a
+    // corner that is below 1e-10 m.
+    kernel::System whole_sys;
+    Vehicle whole = build_vehicle(whole_sys, t);
+    kernel::Simulator whole_sim(whole_sys);
+    whole.connect(whole_sim);
+    whole.place(whole_sim);
+    const Vec3 at = sim.states()[static_cast<std::size_t>(car.chassis_body)].p_WB;
+    const Vec3 whole_at = whole_sim.states()[static_cast<std::size_t>(whole.chassis_body)].p_WB;
+    INFO("the whole car's place, less the rolling chassis's " << (whole_at - at).transpose());
+    CHECK(std::abs(whole_at.z() - at.z()) < 1e-9);
+    CHECK(whole.powertrain->acts);
+    CHECK(whole.brakes->acts);
     INFO("ride heights " << s.ride_height_front << ", " << s.ride_height_rear << "; camber " << s.camber[0] << ", "
                          << s.camber[2] << "; toe " << s.toe[0] << ", " << s.toe[2] << "; cross weight " << s.cross_weight);
     CHECK_THAT(s.ride_height_front, WithinAbs(0.028, 2e-6));
@@ -186,6 +203,147 @@ TEST_CASE("Reference cars: at walking pace each turns as its geometry says", "[v
                   << 100.0 * (s.w_WB.z() / predicted - 1.0) << " %)");
         CHECK(along > 1.5);
         CHECK_THAT(s.w_WB.z(), WithinRel(predicted, 0.02));
+    }
+}
+
+// Under its own power a car accelerates by its driven wheels' force less the
+// drag and the rolling resistance, over its mass and what turns with it. A
+// wheel's force acts at its contact, the loaded radius R_l below its centre,
+// and it rolls at the rolling radius R_e (tire.hpp: less half the depth, not
+// all of it): I_w dw/dt = T - F R_l - |My| and dw/dt = a / R_e, so a = (T / R_l
+// - D - sum |My| / R_l) / (m + (sum I_w + J) / (R_l R_e)), T the torque on the
+// axles, I_w = m_w R0^2 / 2 a wheel's inertia (a disc's), J the carriers', the
+// side gears' and the gearbox's input's. Left out: the slip's growth, and what
+// the toe and the camber cost, below 0.5 % together; the speed is taken over
+// 0.1 s, the torque in its middle, a ramp's mean to second order. Allowed 1 %.
+// (Until task 8.7 the cars' tests left their powertrains out, and the sports
+// car's and the formula car's were too stiff to run at half a millisecond.)
+TEST_CASE("Reference cars: under its own power each accelerates as its drive force over its mass", "[vehicle][cars]")
+{
+    for (const std::string& name : {"sedan", "sports_car", "formula", "hmmwv"}) {
+        const VehicleTemplate t = reference_car(name);
+        kernel::System sys;
+        Vehicle car = build_vehicle(sys, t);
+        kernel::Simulator sim(sys);
+        car.connect(sim);
+        car.place(sim);
+        car.set_speed(sim, 8.0);
+        car.set_throttle(0.4);
+        const Real h = 5e-4;
+        sim.run(1.0, h);
+        const Real V0 = car.speed(sim);
+        sim.run(0.05, h);
+        const Real V = car.speed(sim);
+        Real T = 0.0, J = 0.0, rolling = 0.0, R_e = 0.0, R_l = 0.0;
+        for (std::size_t c = 0; c < 4; ++c) {
+            const FullTireForce& tyre = *car.corners[c].tire;
+            const Real loaded = tyre.R_free - tyre.last_deflection;
+            rolling += std::abs(tyre.last_My) / loaded;
+            R_e += 0.25 * tyre.last_R_eff;
+            // The driven wheels' loaded radius: the rest carry their own
+            // inertia and rolling resistance only.
+            const bool all = !car.powertrain, driven = all || car.powertrain->driven(static_cast<int>(c));
+            if (driven) R_l += (all ? 0.25 : 0.5) * loaded;
+        }
+        if (car.powertrain) {
+            const PowertrainParams& p = car.powertrain->params;
+            REQUIRE(!car.powertrain->shifting());
+            const Real g = car.powertrain->total_ratio();
+            T = car.powertrain->gearbox_torque;
+            J = p.carrier_inertia + 2.0 * p.side_gear_inertia + p.input_inertia * g * g;
+        } else {
+            for (const Real d : car.drivetrain->drive_torque) T += d;
+        }
+        for (const AxleConfig* ax : {&t.front_axle, &t.rear_axle}) {
+            J += 2.0 * 0.5 * ax->wheel_mass * std::pow(ax->tyre_body().free_radius, 2.0);
+        }
+        // The formula car's drag area at its ride heights of 28 and 52 mm, from
+        // its table: 1.15 + 0.002 (52 - 50); the others' CdA.
+        const Real CdA = name == "formula" ? 1.154 : t.chassis.CdA;
+        const Real drag = 0.5 * 1.225 * V * V * CdA;
+        const Real predicted = (T / R_l - drag - rolling) / (t.total_mass() + J / (R_l * R_e));
+        sim.run(0.05, h);
+        const Real a = (car.speed(sim) - V0) / 0.1;
+        INFO(name << ": " << V << " m/s, torque " << T << " N m, acceleration " << a << " m/s^2, predicted " << predicted
+                  << " (" << 100.0 * (a / predicted - 1.0) << " %)");
+        CHECK(predicted > 0.5);
+        CHECK_THAT(a, WithinRel(predicted, 0.01));
+    }
+}
+
+// A car changed by path, set up, looked over and driven: reproduced through
+// Python, number for number (python/tests/test_parity.py, task 8.7). Checked
+// here: its masses by hand, its setup's targets, and that a driver's hand on
+// the steering wheel, 4 N m to the left, turns it left.
+TEST_CASE("Reference cars: the sports car changed by path, set up and driven", "[vehicle][cars]")
+{
+    using mbd_test::parity;
+    VehicleTemplate t = reference_car("sports_car");
+    set_parameters(t, {{"chassis.mass", Real(1234.5)}, {"front_axle.k_arb", Real(20000.0)},
+                       {"chassis.lumped_masses[0].position", Vec3(-1.5, 0.30, 0.41)}});
+    set_parameter(t, "front_axle.dwb.uca_outer.z", std::get<Real>(get_parameter(t, "front_axle.dwb.uca_outer.z")) + 0.001);
+    const Curve damper = get_curve(t, "rear_axle.damper_curve");
+    std::vector<Real> y = damper.table_y();
+    for (Real& f : y) f = 1.1 * f;
+    set_curve(t, "rear_axle.damper_curve", Curve::table(damper.table_x(), y));
+    CHECK_THAT(t.total_mass(), WithinRel(1479.0 - 1180.0 + 1234.5, 1e-12));
+
+    SetupReport report;
+    const VehicleTemplate set = solve_setup(t, &report);
+    for (const SetupResult& r : report.targets) {
+        INFO(r.name << ": " << r.value << ", asked " << r.target);
+        CHECK_THAT(r.value, WithinAbs(r.target, 2e-6));
+        parity("target", r.value);
+    }
+    for (const auto& a : report.adjustments) parity("adjustment", a.second);
+    parity("iterations", report.iterations);
+
+    const VehicleDiagnostics d = diagnose(set);
+    CHECK(d.warnings.empty());
+    for (const CornerDiagnostics& c : d.corners) {
+        for (const Real r : c.wheel_rate) parity("wheel_rate", r);
+        for (const LinkDiagnostics& l : c.links) parity("link", l.setup);
+        parity("ride_frequency", c.ride_frequency);
+        parity("largest_turn", c.largest_turn);
+    }
+
+    kernel::System sys;
+    Vehicle car = build_vehicle(sys, set);
+    kernel::Simulator sim(sys);
+    car.connect(sim);
+    car.place(sim);
+    parity("q_rest", sim.q);
+    const MassReport m = mass_report(sim, car);
+    CHECK_THAT(m.total_mass, WithinRel(1533.5, 1e-12));
+    parity("centre_of_mass", m.centre_of_mass);
+    parity("inertia", m.inertia);
+    for (std::size_t c = 0; c < 4; ++c) parity("sprung", m.sprung[c]);
+
+    car.set_speed(sim, 20.0);
+    car.powertrain->gear = 2;
+    car.set_throttle(0.4);
+    car.steer(kernel::TimeFunction([](Real time) { return 20.0 * time; }, [](Real) { return 20.0; },
+                                   [](Real) { return 0.0; }));
+    sim.run(0.2, 5e-4);
+    car.set_steering_torque(4.0);
+    sim.run(0.2, 5e-4);
+    car.set_throttle(0.0);
+    car.set_brake(0.5);
+    sim.run(0.2, 5e-4);
+    CHECK(sim.states()[static_cast<std::size_t>(car.chassis_body)].w_WB.z() > 0.0);
+    parity("q", sim.q);
+    parity("v", sim.v);
+    parity("x", sim.x);
+    parity("speed", car.speed(sim));
+    parity("engine_torque", car.powertrain->engine_torque);
+    for (std::size_t c = 0; c < 4; ++c) {
+        const FullTireForce& tyre = *car.corners[c].tire;
+        parity("load", tyre.get_vertical_force());
+        parity("slip", tyre.last_kappa);
+        parity("slip_angle", tyre.last_alpha);
+        parity("side_force", tyre.last_output.Fy);
+        parity("shaft_torque", car.powertrain->shaft_torque[c]);
+        parity("brake_torque", car.brakes->torque_applied[c]);
     }
 }
 

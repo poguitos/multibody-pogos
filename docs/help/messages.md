@@ -1149,8 +1149,8 @@ RL or RR> has no tyre`
 
 ### MBD-V009
 
-`'<path>' is not a parameter of the vehicle; the nearest is '<path>'` /
-`<path>: the value must be <a number, a point (three numbers), true or false,
+`'<path>' is not a parameter of the vehicle; the nearest is '<path>'` (or `is
+not a curve of the vehicle`) / `<path>: the value must be <a number, a point (three numbers), true or false,
 one of its names, a text>` / `<path>: must be positive; it is <x>` (or: must
 not be negative, must be from 0 to 1, must be above 0 and at most 1, must be
 finite, a direction must not be zero) / `<path>: '<name>' is not one of
@@ -1188,7 +1188,8 @@ right corner of its own, and simple corners are one another's mirror images` / `
 anti-roll bar (k_arb, c_arb) would act between a solid axle and itself; give it drop
 links (arb_links)` / `Vehicle::connect: the vehicle is connected to this
 simulator already` / `Vehicle::connect: the vehicle is connected to another
-simulator; build the car again for this one` / `Vehicle::set_throttle: the car
+simulator; build the car again for this one` (or `Vehicle::start: ...`, which
+placing a car and setting its speed call) / `Vehicle::set_throttle: the car
 was built without a drive` / `Vehicle::set_brake: the car was built without
 brakes`
 
@@ -1680,3 +1681,34 @@ take without question.
   on PyPI only, not on conda-forge), or the package's extra `pip install -e
   ".[notebooks]"`. Then restart the notebook's kernel. To keep the window,
   pass `spawn=True`, which gives no warning.
+
+### MBD-P017
+
+`ParameterVector: there is no parameter` / `'<path>' is given twice` / `an empty
+tuple of paths` / `'<path>' is a point; give one of its components (.x, .y, .z)`
+/ `'<path>' is not a number` / `'<path>' is infinite (none) in this car; give it
+a value to start from` / `the bounds of <path>, <bounds>, are not a lower and an
+upper one` / `the car's value of <path>, <x>, is outside its bounds <bounds>` /
+`the scale of <path>, <x>, is not a positive number` / `a scale is given for
+<path>, which is not one of the parameters` / `a vector of <n> numbers is needed;
+its shape is <shape>` / `the vector holds a number that is not finite`
+
+- **Means:** a `ParameterVector` (task 8.7, `docs/python.md`) was given
+  something that cannot be a vector of a car's numbers, or a vector of another
+  length or with a NaN or an infinity in it (an optimiser that has diverged).
+- **What to do:** give each path once, a number's or a point's component, with
+  bounds around the car's own value; a stop or a knee that the car has not
+  (`inf`) needs a value first (`car["front_axle.bump_travel"] = 0.05`).
+
+### MBD-P018
+
+`the simulator is of another system than the one the vehicle was built in` / `the
+powertrain is not connected to this simulator (Vehicle.connect)` / `'<name>' is
+not a corner: FL, FR, RL or RR`
+
+- **Means:** a `Vehicle`'s method, or a function of a simulator and a vehicle,
+  was given a simulator made from another `System` than the one the car was
+  built in: its bodies are not the car's. Or a powertrain was asked for its
+  engine's speed in a simulator it was not connected to.
+- **What to do:** make the simulator from the system given to
+  `build_vehicle`, and connect the car to it.

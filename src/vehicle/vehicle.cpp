@@ -628,6 +628,18 @@ void Vehicle::connect(kernel::Simulator& sim)
 
 void Vehicle::start(kernel::Simulator& sim) const
 {
+    // Its drive and its brakes have their states in the simulator they were
+    // connected to.
+    const std::array<std::pair<const kernel::StateElement*, bool>, 3> parts{
+        {{drivetrain.get(), drivetrain && drivetrain->connected()},
+         {powertrain.get(), powertrain && powertrain->connected()},
+         {brakes.get(), brakes && brakes->connected()}}};
+    for (const auto& [part, connected] : parts) {
+        bool here = !connected;
+        for (const kernel::StateElement* e : sim.state_elements()) here = here || e == part;
+        MBD_THROW_IF(!here, "MBD-V012: Vehicle::start: the vehicle is connected to another simulator; build the car "
+                            "again for this one");
+    }
     if (drivetrain && drivetrain->connected()) drivetrain->start(sim);
     if (powertrain && powertrain->connected()) powertrain->start(sim);
     if (brakes && brakes->connected()) brakes->start(sim);
@@ -748,9 +760,29 @@ kernel::StaticReport Vehicle::settle(kernel::Simulator& sim) const
 {
     reset_states(sim);
     start(sim);
-    kernel::StaticOptions o;
-    o.tolerance = 1e-8;
-    const kernel::StaticReport r = kernel::static_equilibrium(sim, o);
+    // Its drive and its brakes left out: an engine idles, and a closed clutch
+    // or a converter would push the car it is to rest.
+    struct Still {
+        std::vector<bool*> acts;
+        explicit Still(const Vehicle& v)
+        {
+            if (v.drivetrain) acts.push_back(&v.drivetrain->acts);
+            if (v.powertrain) acts.push_back(&v.powertrain->acts);
+            if (v.brakes) acts.push_back(&v.brakes->acts);
+            for (bool* a : acts) *a = false;
+        }
+        ~Still()
+        {
+            for (bool* a : acts) *a = true;
+        }
+    };
+    kernel::StaticReport r;
+    {
+        const Still still(*this);
+        kernel::StaticOptions o;
+        o.tolerance = 1e-8;
+        r = kernel::static_equilibrium(sim, o);
+    }
     MBD_THROW_IF(!r.converged, "MBD-V013: Vehicle::settle: the car does not settle:\n" + r.summary(sim.system.model));
     reset_states(sim);
     sim.refresh();

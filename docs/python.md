@@ -240,8 +240,8 @@ repository's folder; CI's package job does so with Python 3.11 and NumPy 2.0
 on Linux and Python 3.14 with the newest NumPy on Windows.
 
 **Parity with the C++ tests** (task 6.3, D55). `test_parity.py` reproduces
-ten C++ test cases through the package and requires their numbers to be
-identical, bit for bit: 516 numbers from assembly, statics, linearisation,
+eleven C++ test cases through the package and requires their numbers to be
+identical, bit for bit: 747 numbers from assembly, statics, linearisation,
 events, a state element and a force callback written in Python, constraints,
 loads, contact with friction, nonlinear springs, bushings and five
 integrators (RK4, semi-implicit Euler, Dormand-Prince, generalised-alpha,
@@ -358,11 +358,14 @@ without a word; a tuple refuses the append.
 | Checks and output | `validate`, `describe`, `dump_state`, `Recorder`, `add_drift_channels` |
 | Files | `save_model`, `load_model`, `model_to_json`, `model_from_json` (`docs/model-files.md`); `dataframe`, `write_results`, `read_results`, `coordinate_names` (results as tables) |
 | Viewing | `replay`, `plot` (Rerun) |
+| Cars | `VehicleTemplate` (parameters by path), `load_vehicle`, `save_vehicle`, `vehicle_to_json`, `vehicle_from_json`, `ParameterSet`, `with_parameter_sets`, `ParameterVector`, `parameter_table` |
+| The built car | `build_vehicle`, `Vehicle`, `VehicleCorner`, `ModelOptions`, `simplified`, its tyres, drive and brakes (`FullTireForce`, `Drivetrain`, `Powertrain`, `BrakeSystem`) |
+| A car's analyses | `solve_setup`, `measure_setup`, `diagnose`, `mass_report`, `build_corner_rig`, `extract_toe`, `extract_camber` |
 
 **Not bound yet:**
-- The vehicle layer, with its tyre, aerodynamic and anti-roll-bar elements:
-  on ISO 8855 axes since task 7.1, but rebuilt in the rest of Phases 7 and
-  8. They will be bound then.
+- Of the vehicle layer: roads other than the level one, tyre models and
+  aerodynamic maps as objects (a car's file holds them), and a car's parts
+  taken one by one (a car is built whole).
 - The lap tools.
 - The kernel's `Data` and its algorithms (forward kinematics, inverse
   dynamics, the mass matrix, Jacobians).
@@ -371,6 +374,85 @@ without a word; a tuple refuses the append.
 - Joint forces written in Python: `JointForce` cannot be subclassed; a force
   on joint coordinates goes through `JointCoordinateForce` or the force
   callback.
+
+## Cars and their parameters
+
+(Task 8.7, decision D83. The data: `docs/vehicle-data.md`; the files:
+`docs/vehicle-files.md`.)
+
+```python
+car = mbd.load_vehicle("cars/formula/formula.json")
+car["front_axle.k_spring"]                          # 200000.0
+car["front_axle.k_spring"] = 220e3
+car["front_axle.dwb.tierod_inner"]                  # array([0.12, 0.23, 0.245])
+car["front_axle.dwb.tierod_inner.z"] += 0.002
+car["steering.input"] = "RackTravel"
+softer = car.with_values({"front_axle.k_spring": 150e3, "name": "softer"})
+mbd.parameter_table(car, softer, differing=True)    # side by side, as a pandas table
+```
+
+- A car is read and written by path, like a dict: `car[path]`, `path in
+  car`, `len(car)`, `list(car)`, `car.items()`, `car.update({...})`;
+  `car.parameters()` says what each path holds (kind, unit, range, choices).
+  A path that is not one, and a value of another kind or outside its range,
+  are refused (MBD-V009), naming the path.
+- **A point is read as a copy, and cannot be written by its elements**:
+  `car["..."][2] = 0.2` would change nothing in the car, and is refused.
+  Write the component's path, or the whole point.
+- Curves have paths too: `car.curve("front_axle.damper_curve")`,
+  `car.set_curve(path, curve)`, `car.curves()`.
+- `car.copy()`, `car.with_values({...})` and pickling give cars of their
+  own: none shares anything with the one it came from.
+
+**For optimisers**, `ParameterVector` makes a vector of some of a car's
+numbers, and a new car of any vector:
+
+```python
+from scipy.optimize import minimize
+
+vector = mbd.ParameterVector(car, {
+    "front_axle.k_spring": (100e3, 400e3),                       # a path and its bounds
+    "front_axle.dwb.tierod_inner.z": (0.20, 0.28),
+    ("front_axle.shims.camber.left.setup", "front_axle.shims.camber.right.setup"): (0.0, 0.015),   # one number for two
+})
+result = minimize(lambda x: cost(vector.car(x)), vector.x0, bounds=vector.bounds)
+best = vector.car(result.x)
+```
+
+The entries are the values over their scales (the bounds' width, else the
+start's size, or as given in `scales`), so that they are of one size.
+`vector.values(x)` gives them back in their units by path, `vector.x(other)`
+another car's vector. The car it was made from never changes, and a vector
+can be pickled, for an optimiser's worker processes. A trial that cannot be
+built raises `MbdError` in `vector.car(x)` or `build_vehicle`: an objective
+that should survive it catches it. What it refuses is MBD-P017.
+
+**The built car:**
+
+```python
+system = mbd.System()
+vehicle = mbd.build_vehicle(system, car, mbd.ModelOptions())    # or ModelOptions.rolling_chassis()
+sim = mbd.Simulator(system)
+vehicle.connect(sim)            # its drive and brakes
+vehicle.place(sim)              # at rest
+vehicle.set_speed(sim, 20.0)
+vehicle.set_throttle(0.5)
+vehicle.set_steering(0.02)      # or vehicle.steer(mbd.TimeFunction(...))
+sim.run(2.0, 5e-4)
+vehicle.corner("FL").tire.last_output.Fy
+vehicle.powertrain.engine_speed(sim)
+```
+
+A `Vehicle` keeps its system alive, and its corners, tyres, drive and brakes
+keep it alive in turn. Its methods refuse a simulator of another system
+(MBD-P018). `set_up, report = mbd.solve_setup(car)`, `print(mbd.diagnose(car))`
+and `print(mbd.mass_report(sim, vehicle))` give what they give in C++.
+
+How it was checked: `test_parity.py` loads a car, changes it by path, sets it
+up, looks it over and drives it in C++ and in Python, 231 numbers identical;
+`python/tests/test_vehicle.py` has what the interface itself promises, and two
+optimisations whose answers are known in closed form (the springs of two
+ride frequencies, within 1e-8; the tie rod without bump steer, within 1e-7 m).
 
 ## Python code that the engine calls
 
@@ -509,7 +591,7 @@ back from its model file and its CSV.
 
 ## Notebooks
 
-(Task 6.6, decision D58.) Three worked examples in `python/notebooks/`, each
+(Task 6.6, decision D58.) Four worked examples in `python/notebooks/`, each
 a model built, run and checked against its closed forms, with plots and a
 playback in Rerun:
 

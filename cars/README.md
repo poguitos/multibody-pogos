@@ -54,12 +54,20 @@ to 2e-15 m over 160 mm of travel), the masses are equal, the axles' loads
 agree within 0.01 %, and the springs' free lengths, which the benchmark found
 by statics and the builder finds by virtual work, within 0.03 mm.
 
+## Running them
+
+The cars run with RK4 at 0.5 ms with their whole drives (1 ms for the sedan and
+the sports car, 2 ms as rolling chassis): their clutches' and differentials'
+smoothing speeds and their side gears' inertias were chosen so (task 8.7,
+`docs/powertrain.md`).
+
 ## What is tested
 
 `tests/vehicle/test_reference_cars.cpp`: each car stands as it is drawn, with
 the loads of its masses, and the diagnostics have nothing to warn of; the
 formula car is set up to its targets; at walking pace each turns as its
-geometry says; the HMMWV against the benchmark.
+geometry says, and under its own power each accelerates as its drive force
+over its mass; the HMMWV against the benchmark.
 `tests/vehicle/test_parameter_reach.cpp`: every parameter of every car, moved
 up and down, changes what its model does, or is listed there with the reason
 why it does not.

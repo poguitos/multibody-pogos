@@ -18,8 +18,8 @@ import multibody as mbd
 NOTEBOOKS = sorted((Path(__file__).resolve().parents[1] / "notebooks").glob("*.ipynb"))
 
 
-def test_the_three_notebooks_are_there():
-    assert [path.name for path in NOTEBOOKS] == ["four_bar.ipynb", "pendulum.ipynb", "quarter_car.ipynb"]
+def test_the_four_notebooks_are_there():
+    assert [path.name for path in NOTEBOOKS] == ["car.ipynb", "four_bar.ipynb", "pendulum.ipynb", "quarter_car.ipynb"]
     for path in NOTEBOOKS:
         notebook = json.loads(path.read_text(encoding="utf-8"))
         assert notebook["nbformat"] == 4 and notebook["cells"][0]["cell_type"] == "markdown"
@@ -27,8 +27,9 @@ def test_the_three_notebooks_are_there():
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda path: path.stem)
 def test_a_notebook_runs_and_its_checks_pass(path, tmp_path, monkeypatch, capfd):
-    for needed in ("matplotlib", "pandas", "rerun"):
+    for needed in ("matplotlib", "pandas", "rerun") + (("scipy",) if path.stem == "car" else ()):
         pytest.importorskip(needed)
+    monkeypatch.setenv("MBD_CARS", str(Path(__file__).resolve().parents[2] / "cars"))    # for car.ipynb
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

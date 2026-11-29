@@ -346,6 +346,13 @@ identities and the comparison with MFeval use (D63).
   effective rolling radius (BREFF, DREFF, FREFF), the contact patch. The
   wheels' contact is task 7.3's (`mbd/forces/tire.hpp`), linear in the
   depth, its rolling radius R - depth / 2.
+- **The power balance between its two radii.** The tyre's force acts at its
+  contact, the loaded radius R - depth from the axle, and the wheel rolls at R -
+  depth / 2. So a driven wheel gives its car more power than its shaft gives
+  it, by half the depth over the radius (1.5 to 3.4 % on the reference cars,
+  found by task 8.7's test of their accelerations), and a braked one loses as
+  much. In MF 6.1 the rolling resistance's QSY2 can hold the difference; the
+  Appendix 3 tyre's is zero. Left as it is for the author to decide (D83).
 - Limit checks: the file's ranges are not applied, and loads, slips and
   inclinations outside them are evaluated as they are.
 - The transient models beyond the semi-non-linear one: the carcass's own

@@ -91,5 +91,13 @@ All in `tests/vehicle/test_powertrain.cpp`, against closed forms:
 - On a solid axle the half-shafts react on the axle; the propshaft's torque
   about the car's long axis (the axle's jacking in roll) is not applied.
 - A car without a `powertrain` in its specification has the simple
-  `Drivetrain`. The powertrain is in vehicle files (task 8.2), not in model
-  files or Python.
+  `Drivetrain`. The powertrain is in vehicle files (task 8.2) and, as a car's,
+  in Python (task 8.7), not in model files.
+- **The smoothing speeds and the small inertias decide the step.** A closed
+  clutch acts on the engine as a damper of `clutch_capacity /
+  clutch_slip_speed`, a limited slip on the side gears as one of its whole
+  torque over `lsd_slip_speed`, a half-shaft's damper on the side gears. Each
+  over the inertia it acts on is a rate, and RK4 needs the step below 2.8 over
+  their sum: for a clutch of 650 N m smoothed over 2 rad/s, 8,500 s^-1 and 0.33
+  ms. Smoothed over 20 rad/s it is 10 times less, and the clutch still slips
+  by less than 1 rad/s at a tenth of its torque.

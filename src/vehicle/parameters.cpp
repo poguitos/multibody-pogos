@@ -67,9 +67,10 @@ ParameterValue get_parameter(const VehicleTemplate& t, const std::string& path)
     return std::get<Vec3>(v)(component);
 }
 
-void set_parameter(VehicleTemplate& t, const std::string& path, const ParameterValue& value)
+namespace {
+
+void set_in(const detail::VehicleFields& f, const std::string& path, const ParameterValue& value)
 {
-    const detail::VehicleFields f = detail::fields_of(t);
     const auto [i, component] = find(f, path);
     if (component < 0) {
         f.list[i].set(value);
@@ -82,12 +83,61 @@ void set_parameter(VehicleTemplate& t, const std::string& path, const ParameterV
     f.list[i].set(p);
 }
 
+/// The curve at `path` among the template's parts.
+Curve& curve_at(const detail::VehicleFields& f, const std::string& path)
+{
+    std::vector<std::string> names;
+    for (const detail::VehiclePart& p : f.parts) {
+        if (p.kind != detail::VehiclePart::Kind::Curve) continue;
+        if (p.path == path) return *p.curve;
+        names.push_back(p.path);
+    }
+    MBD_THROW_IF(true, "MBD-V009: '" + path + "' is not a curve of the vehicle; the nearest is '"
+                           + detail::nearest_name(path, names) + "'");
+    return *f.parts.front().curve;
+}
+
+} // namespace
+
+void set_parameter(VehicleTemplate& t, const std::string& path, const ParameterValue& value)
+{
+    set_in(detail::fields_of(t), path, value);
+}
+
+void set_parameters(VehicleTemplate& t, const std::vector<std::pair<std::string, ParameterValue>>& values)
+{
+    const detail::VehicleFields f = detail::fields_of(t);
+    for (const auto& [path, value] : values) set_in(f, path, value);
+}
+
+std::vector<std::string> curve_paths(const VehicleTemplate& t)
+{
+    VehicleTemplate copy = t;
+    std::vector<std::string> out;
+    for (const detail::VehiclePart& p : detail::fields_of(copy).parts) {
+        if (p.kind == detail::VehiclePart::Kind::Curve) out.push_back(p.path);
+    }
+    return out;
+}
+
+Curve get_curve(const VehicleTemplate& t, const std::string& path)
+{
+    VehicleTemplate copy = t;
+    return curve_at(detail::fields_of(copy), path);
+}
+
+void set_curve(VehicleTemplate& t, const std::string& path, const Curve& curve)
+{
+    curve_at(detail::fields_of(t), path) = curve;
+}
+
 VehicleTemplate with_parameter_sets(VehicleTemplate base, const std::vector<ParameterSet>& sets)
 {
+    const detail::VehicleFields f = detail::fields_of(base);
     for (const ParameterSet& set : sets) {
         for (const auto& [path, value] : set.values) {
             try {
-                set_parameter(base, path, value);
+                set_in(f, path, value);
             } catch (const std::exception& e) {
                 MBD_THROW_IF(true, std::string(e.what()) + " (in the parameter set '" + set.name + "')");
             }

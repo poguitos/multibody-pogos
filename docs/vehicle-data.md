@@ -65,9 +65,13 @@ for (const mbd::ParameterInfo& p : mbd::parameters(t)) std::cout << p.path << " 
 - **Refusals** (MBD-V009): a path that is not one, named with the nearest
   path; a value of another kind or outside its range (task 8.2: a mass that
   is not positive, a share above 1); a choice that is not one of its names.
-- **Not by path**: the tyre's parameters, curves (springs, dampers, stops,
-  the engine's), the aerodynamic map. Vehicle files hold them
-  (`docs/vehicle-files.md`).
+- **Curves** (springs, dampers, stops, the engine's) have paths too, with
+  functions of their own: `curve_paths`, `get_curve`, `set_curve` (task 8.7).
+- **Not by path**: the tyre's parameters and the aerodynamic map. Vehicle files
+  hold them (`docs/vehicle-files.md`).
+- `set_parameters` sets several values with one list of parameters made, for an
+  optimiser's many trials. From Python: `car[path]`, and `ParameterVector` for
+  optimisers ([the Python interface](python.md), task 8.7).
 - **The powertrain and the brake system** (`powertrain`, `brake_system`, task
   8.2) have paths when the car has them.
 

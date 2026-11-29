@@ -154,6 +154,30 @@ def curve_repr(curve):
     return f"Curve.linear({curve.line_slope()!r}, offset={curve.line_offset()!r})"
 
 
+# --- Vehicles --------------------------------------------------------------------
+
+def car_repr(car):
+    return (f"<VehicleTemplate '{car.name}': {car['front_axle.suspension_type']} in front, "
+            f"{car['rear_axle.suspension_type']} behind; {car.total_mass():.6g} kg, wheelbase "
+            f"{car.wheelbase():.6g} m; {plural(len(car), 'parameter')}>")
+
+
+def vehicle_repr(v):
+    parts = [name for name in ("drivetrain", "powertrain", "brakes") if getattr(v, name) is not None]
+    with_ = ", with " + " and ".join(parts) if parts else ""
+    return f"<Vehicle '{v.spec.name}': {' and '.join(c.type.name for c in v.corners[::2])} corners{with_}>"
+
+
+def corner_repr(c):
+    return f"<VehicleCorner: {c.type.name}, upright body {c.upright_body}, wheel body {c.wheel_body}>"
+
+
+def diagnostics_repr(d):
+    return (f"<VehicleDiagnostics of '{d.name}': {d.mass.total_mass:.6g} kg, "
+            f"{plural(d.model.degrees_of_freedom, 'degree of freedom', 'degrees of freedom')}, "
+            f"{plural(len(d.warnings), 'warning')}; print() shows it all>")
+
+
 def install(m):
     """Install the reprs on the classes of module m (multibody._mbd)."""
     reprs = {
@@ -188,6 +212,27 @@ def install(m):
         m.Curve: curve_repr,
         m.TimeFunction: lambda self: "<TimeFunction: s(t) with its rate and acceleration>",
         m.BodyForces: lambda self: "<BodyForces: valid during its UserForce's call>",
+        m.VehicleTemplate: car_repr,
+        m.ParameterInfo: record("path", "kind", "unit", "range"),
+        m.ParameterSet: lambda self: f"<ParameterSet '{self.name}': {plural(len(self.values), 'value')}>",
+        m.Vehicle: vehicle_repr,
+        m.VehicleCorner: corner_repr,
+        m.TyreOutput: record("Fx", "Fy", "Fz", "Mx", "My", "Mz"),
+        m.Drivetrain: record("throttle", "brake", "current_gear", "engine_rpm"),
+        m.Powertrain: record("throttle", "clutch", "gear", "engine_torque"),
+        m.BrakeSystem: record("pedal", "locked", "torque_applied"),
+        m.CornerRig: lambda self: f"<CornerRig: {plural(len(self.corners), 'corner')}>",
+        m.MassReport: lambda self: (f"<MassReport of '{self.name}': {self.total_mass:.6g} kg at "
+                                    f"{short(self.centre_of_mass)} m; print() shows it all>"),
+        m.LinkDiagnostics: record("name", "length", "setup"),
+        m.CornerDiagnostics: record("name", "motion_ratio", "wheel_rate", "ride_frequency", "hop_frequency",
+                                    "ride_damping"),
+        m.VehicleDiagnostics: diagnostics_repr,
+        m.SetupState: record("ride_height_front", "ride_height_rear", "roll", "pitch", "load", "cross_weight", "toe",
+                             "camber"),
+        m.SetupResult: record("name", "unit", "target", "value"),
+        m.SetupReport: lambda self: (f"<SetupReport: {plural(len(self.targets), 'target')} met in "
+                                     f"{plural(self.iterations, 'iteration')}; print() shows it all>"),
     }
     for cls, function in reprs.items():
         cls.__repr__ = function

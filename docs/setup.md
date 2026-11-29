@@ -49,7 +49,9 @@ by the model's own assembly and statics, never by turning an upright (D51).
 `Vehicle::assemble` closes the linkages from the design position with the
 chassis, the racks and every spring unit's length held: what the adjustments
 do to the corners, to be looked at (`measure_setup`) before any force acts.
-`Vehicle::settle` lets the car settle. `Vehicle::place` does both for a car
+`Vehicle::settle` lets the car settle, its drive and its brakes applying
+nothing (task 8.7: until then an idling engine behind a closed clutch pushed a
+car that was settled with it). `Vehicle::place` does both for a car
 whose setup differs from its design, and leaves any other car where it
 always was, at its design position.
 

@@ -118,7 +118,9 @@ done (D82: the reference cars in `cars/`, their README saying what is
 invented; a parameter added to the template is moved by
 `tests/vehicle/test_parameter_reach.cpp`, which fails until a car reaches it or
 a reason is listed, and whose count of parameters is then changed). Task
-8.7, the Python front end, is next. Conda environments for the project pin
+8.7 is done (D83: cars from Python, `car[path]`, `ParameterVector`,
+`python/src/bind_vehicle.cpp`, `docs/python.md`; SciPy in `mbd-python`). An
+open question for the author is in D83 (the tyre's power balance). Conda environments for the project pin
 `"libblas=*=*openblas"` (MKL's NumPy crashes on this laptop). After a change to the bindings, reinstall `mbd-try`
 (an editable install whose module is older than its Python files stops with
 MBD-P011). The nightly workflow runs on schedule from `main`.

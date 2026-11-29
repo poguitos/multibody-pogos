@@ -277,6 +277,7 @@ void Powertrain::begin_evaluation(const kernel::Simulator&, Real t, kernel::Cons
 
 void Powertrain::apply_torques(const std::vector<RigidBodyState>& states, std::vector<RigidBodyForces>& forces) const
 {
+    if (!acts) return;
     for (int c = 0; c < 4; ++c) wheel_rate_[static_cast<std::size_t>(c)] = driven(c) ? spin(states, c) : 0.0;
     Derived d;
     evaluate(states, x_, t_, d);

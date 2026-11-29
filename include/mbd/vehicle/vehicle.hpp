@@ -319,8 +319,10 @@ struct Vehicle {
     /// its springs. Throws MBD-V013 when the linkages do not close.
     kernel::AssemblyReport assemble(kernel::Simulator& sim) const;
 
-    /// Settle the car by statics from where it is: its steering and drives as
-    /// they are, its tyres not holding their contacts (as on slip plates).
+    /// Settle the car by statics from where it is: its steering as it is, its
+    /// drive and its brakes applying nothing (task 8.7: an idling engine
+    /// behind a closed clutch pushed a car that it settled), its tyres not
+    /// holding their contacts (as on slip plates).
     /// Throws MBD-V013 when it does not settle.
     kernel::StaticReport settle(kernel::Simulator& sim) const;
 

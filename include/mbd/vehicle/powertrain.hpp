@@ -141,6 +141,7 @@ public:
     Real throttle{0.0};          ///< 0..1
     Real clutch{1.0};            ///< Engagement 0..1 (Coupling::Clutch)
     int gear{1};                 ///< 1-indexed; chosen by the gearbox when automatic
+    bool acts{true};             ///< False: it applies no torque (while Vehicle::settle finds the car's rest)
 
     // Telemetry at the last evaluation.
     mutable Real engine_torque{0.0};

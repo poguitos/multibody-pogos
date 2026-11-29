@@ -25,6 +25,9 @@ dependencies:
   # The vehicle files' schema against an independent validator (task 8.2,
   # D76), added on 29 November 2026.
   - jsonschema=4.26.0
+  # An optimiser for the vehicle front end's tests and its notebook (task 8.7,
+  # D83), added on 29 November 2026.
+  - scipy=1.18.1
   # NumPy with OpenBLAS, not MKL: the MKL build stopped Python with
   # 0xc06d007f in crosscheck/'s environment on this machine.
   - libblas=*=*openblas

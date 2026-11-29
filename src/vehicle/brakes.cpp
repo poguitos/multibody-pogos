@@ -80,6 +80,7 @@ void BrakeSystem::rates(const kernel::Simulator&, Real, kernel::ConstVecRef x, k
 
 void BrakeSystem::apply_torques(const std::vector<RigidBodyState>& states, std::vector<RigidBodyForces>& forces) const
 {
+    if (!acts) return;
     for (int c = 0; c < 4; ++c) {
         const std::size_t k = static_cast<std::size_t>(c);
         const Real available = torque_at(c, pressure_[k]);

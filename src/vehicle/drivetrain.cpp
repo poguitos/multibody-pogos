@@ -173,6 +173,7 @@ Real Drivetrain::free_torque(int c) const
 
 void Drivetrain::apply_torques(const std::vector<RigidBodyState>& states, std::vector<RigidBodyForces>& forces)
 {
+    if (!acts) return;
     const std::array<Real, 4> omega = spins(states);
     update_torques(omega);
     for (std::size_t c = 0; c < 4; ++c) {

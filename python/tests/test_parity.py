@@ -1,5 +1,5 @@
-"""Parity (plan task 6.3, D55): ten C++ tests reproduced through Python, the
-numbers identical.
+"""Parity (plan task 6.3, D55, and 8.7, D83): eleven C++ tests reproduced
+through Python, the numbers identical.
 
 Each test below runs its C++ test case (tests/support/parity.hpp says what
 that case records), builds the same model through the package, runs the same
@@ -21,6 +21,7 @@ none (an installed package) these tests are skipped."""
 
 import math
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -422,6 +423,67 @@ class BushedPendulum:
 
     def tip(self, sim):
         return sim.states()[self.link2].pose_WB().apply([1.0, 0.0, 0.0])
+
+
+def test_a_car_changed_by_path_set_up_and_driven():
+    cpp = cpp_record("test_vehicle", "Reference cars: the sports car changed by path, set up and driven")
+    py = Record()
+    car = mbd.load_vehicle(Path(__file__).resolve().parents[2] / "cars" / "sports_car" / "sports_car.json")
+    car.update({"chassis.mass": 1234.5, "front_axle.k_arb": 20000.0,
+                "chassis.lumped_masses[0].position": [-1.5, 0.30, 0.41]})
+    car["front_axle.dwb.uca_outer.z"] += 0.001
+    damper = car.curve("rear_axle.damper_curve")
+    car.set_curve("rear_axle.damper_curve", mbd.Curve.table(damper.table_x(), [1.1 * f for f in damper.table_y()]))
+
+    set_up, report = mbd.solve_setup(car)
+    for target in report.targets:
+        py("target", target.value)
+    for _, change in report.adjustments:
+        py("adjustment", change)
+    py("iterations", report.iterations)
+
+    for corner in mbd.diagnose(set_up).corners:
+        py("wheel_rate", corner.wheel_rate)
+        for link in corner.links:
+            py("link", link.setup)
+        py("ride_frequency", corner.ride_frequency)
+        py("largest_turn", corner.largest_turn)
+
+    system = mbd.System()
+    vehicle = mbd.build_vehicle(system, set_up)
+    sim = mbd.Simulator(system)
+    vehicle.connect(sim)
+    vehicle.place(sim)
+    py("q_rest", sim.q)
+    masses = mbd.mass_report(sim, vehicle)
+    py("centre_of_mass", masses.centre_of_mass)
+    py("inertia", masses.inertia)
+    py("sprung", masses.sprung)
+
+    vehicle.set_speed(sim, 20.0)
+    vehicle.powertrain.gear = 2
+    vehicle.set_throttle(0.4)
+    vehicle.steer(mbd.TimeFunction(lambda t: 20.0 * t, lambda t: 20.0, lambda t: 0.0))
+    sim.run(0.2, 5e-4)
+    vehicle.set_steering_torque(4.0)
+    sim.run(0.2, 5e-4)
+    vehicle.set_throttle(0.0)
+    vehicle.set_brake(0.5)
+    sim.run(0.2, 5e-4)
+    py("q", sim.q)
+    py("v", sim.v)
+    py("x", sim.x)
+    py("speed", vehicle.speed(sim))
+    py("engine_torque", vehicle.powertrain.engine_torque)
+    for i, corner in enumerate(vehicle.corners):
+        tire = corner.tire
+        py("load", tire.get_vertical_force())
+        py("slip", tire.last_kappa)
+        py("slip_angle", tire.last_alpha)
+        py("side_force", tire.last_output.Fy)
+        py("shaft_torque", vehicle.powertrain.shaft_torque[i])
+        py("brake_torque", vehicle.brakes.torque_applied[i])
+    assert_identical(py, cpp)
 
 
 def test_radau_and_generalised_alpha_on_the_bushed_pendulum():

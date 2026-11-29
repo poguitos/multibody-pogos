@@ -81,6 +81,7 @@ public:
     // --- Control inputs (set by user each step) ---
     Real throttle{0.0};    ///< 0..1
     Real brake{0.0};       ///< 0..1
+    bool acts{true};       ///< False: it applies no torque (while Vehicle::settle finds the car's rest)
 
     // --- State ---
     /// Each wheel's spin relative to its upright [rad/s], at the end of the

@@ -21,14 +21,15 @@ jobs:
       # covered (D52). Its tests need NumPy and pytest; those of results as
       # tables pandas and pyarrow (task 6.4, D56); those of viewing Rerun
       # (task 6.5, D57); the notebooks all three and matplotlib (task 6.6,
-      # D58); that of the vehicle files' schema jsonschema (task 8.2, D76).
+      # D58); that of the vehicle files' schema jsonschema (task 8.2, D76);
+      # those of a car's parameters in an optimiser SciPy (task 8.7, D83).
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
-      - name: Install NumPy, pytest, pandas, pyarrow, Rerun, matplotlib and jsonschema
-        run: 'python -m pip install --only-binary=:all: numpy pytest pandas pyarrow rerun-sdk matplotlib jsonschema'
+      - name: Install NumPy, pytest, pandas, pyarrow, Rerun, matplotlib, jsonschema and SciPy
+        run: 'python -m pip install --only-binary=:all: numpy pytest pandas pyarrow rerun-sdk matplotlib jsonschema scipy'
 
       - name: Configure, build and test
         shell: pwsh

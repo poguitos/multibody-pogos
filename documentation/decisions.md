@@ -93,6 +93,7 @@ and the journal entry of the work refers to them by number
 | D80 | Setup: targets in the car, solved on request; adjustments as lengths in the constraints, found by the assembly (spring units' lengths held) and the statics; ride heights at two points, a roll, one cross weight; the bars set to carry nothing | 29 Nov 2026 | In force, task 8.4 |
 | D81 | Diagnostics of a car from its specification: freedoms counted and expected, masses, link lengths as designed and as set up, the angles that can toggle, wheel rates along the travel, the sides compared; what is probably not meant as warnings with codes | 29 Nov 2026 | In force, task 8.5 |
 | D82 | Reference cars as files, invented but for the HMMWV and labelled so; every parameter moved must change what the built model answers at fixed states, or be listed with its reason; the cars together must reach every parameter there is | 29 Nov 2026 | In force, task 8.6 |
+| D83 | Cars from Python: parameters by path like a dict, points read as copies that cannot be written by element, a vector of parameters for optimisers that makes a new car each time; one layer of paths, none of attributes | 29 Nov 2026 | In force, task 8.7 |
 
 ## D9. One compiler at a time, enforced by the build system
 
@@ -4162,3 +4163,52 @@ and the journal entry of the work refers to them by number
 - **Record.** Journal: Phase 8, reference cars; `cars/README.md`,
   `tests/vehicle/test_reference_cars.cpp`,
   `tests/vehicle/test_parameter_reach.cpp`.
+
+## D83. Cars from Python: parameters by path like a dict, points read as copies that cannot be written by element, a vector of parameters for optimisers that makes a new car each time; one layer of paths, none of attributes
+
+- **Context.** Task 8.7: "parameters addressed by path, for use by optimisers".
+  The author was asked three things (paths or attributes, what an optimiser
+  gets, SciPy in the test environment), was told the defaults, and asked for
+  the task: the defaults were taken.
+- **Decision.**
+  - **`car["front_axle.k_spring"]`**, the paths of 8.1 and of the files, and no
+    layer of attributes beside them: one name for a thing, in C++, in a file,
+    in Python, in a message.
+  - **A point is read as a copy that cannot be written by its elements.** NumPy
+    would let `car[path][2] = x` write into a copy and change nothing; the
+    array is read-only, so that it says so. `car[path + ".z"] = x` writes.
+  - **`ParameterVector`**: from a car and paths with bounds, a vector of one
+    size (values over their bounds' width), a start, bounds as SciPy takes
+    them, and `car(x)`, a new car each time. One entry can drive several paths
+    (both sides' shims). It is not tied to an optimiser. In Python, over
+    `set_parameters`, which makes the list of parameters once for a trial.
+  - **Curves by path** in C++ and Python, with functions of their own: a curve
+    is not a number, a point, a flag or a word.
+  - **Pickled as its file's text**, for an optimiser's worker processes.
+  - **The car is bound whole**: its parts are read by name, not built one by
+    one. A `Vehicle`'s methods refuse a simulator of another system (MBD-P018):
+    C++ code has the system at hand, Python code does not.
+  - SciPy is in the suite's environment and in the package's `notebooks` extra;
+    the package needs it nowhere.
+- **Alternatives.**
+  - Attributes (`car.front_axle.k_spring`): read better, and a second set of
+    names to keep; the paths would still be what files and messages say.
+  - The vector in C++: nothing there uses one yet (Phase 13's optimisers may).
+  - Normalising entries to 0 to 1: a bound that is missing has no such scale.
+- **Consequences.**
+  - The first car driven whole from Python went to NaN: the sports car's clutch
+    was smoothed over 2 rad/s, a rate that RK4 cannot take at 0.5 ms, and 8.6
+    had run its cars without their drives. The invented numbers were chosen
+    again, and each car's acceleration under its own power is tested.
+  - `Vehicle::settle` had let the drive push the car it settled (8.4).
+  - `Vehicle::start` in a simulator that the car is not connected to read past
+    the end of a list; it is an error now (MBD-V012).
+  - **Found, and left for the author:** a driven tyre gives more power than it
+    takes. Its force acts at the loaded radius and it rolls at the free radius
+    less half the depth, so that force times speed exceeds torque times spin by
+    half the depth over the radius: 1.5 to 3.4 % on these cars; in braking as
+    much is lost. A real tyre's rolling resistance holds the
+    difference (MF 6.1's QSY2 is its place, zero in the Appendix 3 set).
+- **Record.** Journal: Phase 8, the Python front end; `docs/python.md`,
+  `python/multibody/_vehicle.py`, `python/src/bind_vehicle.cpp`,
+  `python/tests/test_vehicle.py`, `python/notebooks/car.ipynb`.

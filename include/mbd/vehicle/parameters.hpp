@@ -16,8 +16,9 @@
 // box's inertia. Writing it gives it, starting from that value, so that a
 // right table written at one point keeps the mirror image at the others.
 //
-// Not by path: the tyre's parameters, curves (spring, damper, stops, engine),
-// the aerodynamic map. Vehicle files hold them (mbd/io/vehicle_file.hpp).
+// The curves (spring, damper, stops, engine) have paths too, with functions of
+// their own (task 8.7). Not by path: the tyre's parameters and the aerodynamic
+// map. Vehicle files hold them (mbd/io/vehicle_file.hpp).
 
 #include <string>
 #include <utility>
@@ -64,6 +65,21 @@ ParameterValue get_parameter(const VehicleTemplate& t, const std::string& path);
 /// value of another kind or outside its range, or a choice that is not one of
 /// its names.
 void set_parameter(VehicleTemplate& t, const std::string& path, const ParameterValue& value);
+
+/// Set several values, in order, as set_parameter would each: the list of
+/// parameters is made once (task 8.7, for an optimiser's many trials). What
+/// is refused leaves the values before it set.
+void set_parameters(VehicleTemplate& t, const std::vector<std::pair<std::string, ParameterValue>>& values);
+
+/// The paths of the curves of `t` (task 8.7): each axle's spring_curve,
+/// damper_curve, bump_stop and rebound_stop, and a powertrain's
+/// engine.full_load and engine.drag.
+std::vector<std::string> curve_paths(const VehicleTemplate& t);
+
+/// The curve at `path`, and setting it. Throws MBD-V009 for a path that is not
+/// one, naming the nearest.
+Curve get_curve(const VehicleTemplate& t, const std::string& path);
+void set_curve(VehicleTemplate& t, const std::string& path, const Curve& curve);
 
 /// A named list of values by path: a setup (a circuit's springs, a wet
 /// race's), a variant, an optimiser's trial.

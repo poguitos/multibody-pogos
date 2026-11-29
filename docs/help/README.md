@@ -105,7 +105,8 @@ By task, with the tests as further worked examples:
 | Check a model before simulating it | [Guide](howto/outputs-contact-events.md#check-a-model-and-find-what-went-wrong); [The kernel, checks](../kernel.md#checks); `validate()` |
 | See a model as text: bodies, joints, constraints, forces, counts | [Guide](howto/outputs-contact-events.md#check-a-model-and-find-what-went-wrong); `describe(system)` or `describe(system, q)`; `tests/kernel/test_kernel_debugging.cpp` |
 | Record how every step went (projection, residuals, rank, energy, events) and find what went wrong | [Guide](howto/outputs-contact-events.md#check-a-model-and-find-what-went-wrong); `Simulator::trace_steps`, `write_trace(path)`, `dump_state(sim)`; [the kernel, checks](../kernel.md#checks); `tests/kernel/test_kernel_debugging.cpp` |
-| Use the engine from Python: build a model, run it, analyse it | [Guide](howto/python.md); [the Python interface](../python.md); the notebooks in `python/notebooks/` (a pendulum, a four-bar, a quarter car) |
+| Use the engine from Python: build a model, run it, analyse it | [Guide](howto/python.md); [the Python interface](../python.md); the notebooks in `python/notebooks/` (a pendulum, a four-bar, a quarter car, a car from its file) |
+| Read and change a car's parameters from Python, give them to an optimiser, build and drive the car | [The Python interface, cars](../python.md#cars-and-their-parameters); `python/notebooks/car.ipynb`; `python/tests/test_vehicle.py` |
 | Write a force in Python | [Guide](howto/python.md#write-a-force-in-python); `UserForce`, `sim.force_callback`; `python/tests/test_analyses.py` |
 | Save a model to a file, or a run as a table (pandas, Parquet, CSV) | [Guide](howto/python.md#save-a-model-and-a-run); [model files](../model-files.md); `python/tests/test_files.py` |
 | Play a run back in three dimensions, or plot channels | [Guide](howto/python.md#play-a-run-back); `mbd.replay`, `mbd.plot`; `python/tests/test_viewer.py` |

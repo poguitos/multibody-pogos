@@ -47,5 +47,5 @@ def install(m):
     (multibody._mbd)."""
     for cls in (m.AssemblyOptions, m.StaticOptions, m.LinearizationOptions, m.StepControl, m.ImplicitControl,
                 m.SpringDamperParams, m.RotationalSpringDamperParams, m.BushingParams, m.ContactParams,
-                m.JointCoordinateForceParams):
+                m.JointCoordinateForceParams, m.ModelOptions):
         with_keywords(cls)
